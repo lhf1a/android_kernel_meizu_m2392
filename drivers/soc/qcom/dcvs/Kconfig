@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config QCOM_DCVS_FP
+	tristate "Enable QCOM DCVS Fast Path Interface"
+	depends on ARCH_QCOM && QCOM_RPMH
+	default n
+	help
+	  This enables the QCOM DCVS FP (Fast Path) driver which relies on
+	  certain "fast path" APIs from QCOM_RPMH to vote for various DCVS HW
+	  blocks in a faster scheme than standard voting paths. This requires a
+	  Qualcomm Technologies, Inc. (QTI) chipset that supports this feature.
+
+config QCOM_DCVS
+	tristate "QCOM DCVS Driver"
+	depends on ARCH_QCOM && OF
+	depends on QCOM_DCVS_FP || !QCOM_DCVS_FP
+	select INTERCONNECT
+	default n
+	help
+	  This enables the main QCOM DCVS framework which supports various
+	  DCVS HW blocks and voting interfaces that are supported on some
+	  Qualcomm Technologies, Inc. (QTI) chipsets. This includes voting
+	  interfaces from both QCOM_DCVS_FP and INTERCONNECT.
+
+config QTI_C1DCVS_SCMI_CLIENT
+	tristate "Qualcomm CPUCP C1DCVS"
+	depends on QTI_SCMI_C1DCVS_PROTOCOL
+
+config QTI_CPUFREQ_STATS_SCMI_CLIENT
+	tristate "Qualcomm CPUCP frequency statistics"
+	depends on QTI_SCMI_CPUFREQ_STATS_PROTOCOL
+
+config QTI_PLH_SCMI_CLIENT
+	tristate "Qualcomm CPUCP performance locks"
+	depends on QTI_SCMI_PLH_PROTOCOL
+	depends on MSM_PERFORMANCE
