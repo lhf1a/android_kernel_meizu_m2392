@@ -875,19 +875,56 @@ static int qrtr_bcast_enqueue(struct qrtr_node *node, struct sk_buff *skb,
 			      int type, struct sockaddr_qrtr *from,
 			      struct sockaddr_qrtr *to)
 {
+	struct qrtr_node *next;
 	struct sk_buff *skbn;
 
-	mutex_lock(&qrtr_node_lock);
-	list_for_each_entry(node, &qrtr_all_nodes, item) {
-		skbn = pskb_copy(skb, GFP_KERNEL);
-		if (!skbn)
-			break;
-		skb_set_owner_w(skbn, skb->sk);
-		qrtr_node_enqueue(node, skbn, type, from, to);
+	/*
+	 * Deliver locally first so local qrtr-ns and services are not stalled
+	 * by a slow or unresponsive remote endpoint.
+	 */
+	skbn = pskb_copy(skb, GFP_KERNEL);
+	if (!skbn) {
+		qrtr_local_enqueue(NULL, skb, type, from, to);
+		return 0;
 	}
+	skb_set_owner_w(skbn, skb->sk);
+	qrtr_local_enqueue(NULL, skbn, type, from, to);
+
+	/*
+	 * Do not hold qrtr_node_lock across qrtr_node_enqueue(): a remote
+	 * endpoint's xmit (e.g. GLink intent wait during DSP crash/SSR) can
+	 * sleep for seconds and would otherwise stall qrtr_node_lookup() and
+	 * qrtr_port_remove() globally. Holding a kref on node guarantees
+	 * node->item remains linked in qrtr_all_nodes until qrtr_node_release().
+	 */
+	mutex_lock(&qrtr_node_lock);
+	node = list_first_entry_or_null(&qrtr_all_nodes,
+					struct qrtr_node, item);
+	if (node)
+		qrtr_node_acquire(node);
 	mutex_unlock(&qrtr_node_lock);
 
-	qrtr_local_enqueue(NULL, skb, type, from, to);
+	while (node) {
+		skbn = pskb_copy(skb, GFP_KERNEL);
+		if (skbn) {
+			skb_set_owner_w(skbn, skb->sk);
+			qrtr_node_enqueue(node, skbn, type, from, to);
+		}
+
+		mutex_lock(&qrtr_node_lock);
+		if (!list_is_last(&node->item, &qrtr_all_nodes)) {
+			next = list_next_entry(node, item);
+			qrtr_node_acquire(next);
+		} else {
+			next = NULL;
+		}
+		mutex_unlock(&qrtr_node_lock);
+
+		qrtr_node_release(node);
+		node = next;
+	}
+
+	consume_skb(skb);
 
 	return 0;
 }

@@ -199,14 +199,14 @@ static ssize_t show_throttle_adj(struct kobject *kobj,
 	return scnprintf(buf, PAGE_SIZE, "%u\n", val);
 }
 
-#define SAMPLE_MIN_MS	1U
+#define SAMPLE_MIN_MS	16U
 #define SAMPLE_MAX_MS	50U
 static ssize_t store_sample_ms(struct kobject *kobj,
 			struct attribute *attr, const char *buf,
 			size_t count)
 {
 	struct hwmon_node *node = to_hwmon_node(kobj);
-
+	unsigned long flags;
 	int ret;
 	unsigned int val;
 
@@ -219,7 +219,9 @@ static ssize_t store_sample_ms(struct kobject *kobj,
 	if (val > node->window_ms)
 		return -EINVAL;
 
+	spin_lock_irqsave(&sample_irq_lock, flags);
 	node->sample_ms = val;
+	spin_unlock_irqrestore(&sample_irq_lock, flags);
 	return count;
 }
 
@@ -461,6 +463,8 @@ static int __bw_hwmon_sw_sample_end(struct bw_hwmon *hwmon)
 static int __bw_hwmon_hw_sample_end(struct bw_hwmon *hwmon)
 {
 	struct hwmon_node *node = hwmon->node;
+	struct bwmon *m = to_bwmon(hwmon);
+	unsigned int sample_ms = m->sample_size_ms ? m->sample_size_ms : node->sample_ms;
 	unsigned long bytes, mbps;
 	int wake = 0;
 
@@ -471,7 +475,7 @@ static int __bw_hwmon_hw_sample_end(struct bw_hwmon *hwmon)
 	 * micro sample since the last time we called get_bytes_and_clear()
 	 */
 	bytes = hwmon->get_bytes_and_clear(hwmon);
-	mbps = bytes_to_mbps(bytes, node->sample_ms * USEC_PER_MSEC);
+	mbps = bytes_to_mbps(bytes, sample_ms * USEC_PER_MSEC);
 	node->max_mbps = mbps;
 
 	if (mbps > node->hw->up_wake_mbps)
@@ -484,7 +488,7 @@ static int __bw_hwmon_hw_sample_end(struct bw_hwmon *hwmon)
 
 	trace_bw_hwmon_meas(dev_name(hwmon->dev),
 				mbps,
-				node->sample_ms * USEC_PER_MSEC,
+				sample_ms * USEC_PER_MSEC,
 				wake);
 
 	return 1;
@@ -860,9 +864,9 @@ static int start_monitor(struct bw_hwmon *hwmon)
 	node->prev_ab = 0;
 	mbps = KHZ_TO_MBPS(node->cur_freqs[0].ib, hwmon->dcvs_width) *
 					node->io_percent / 100;
-	hwmon->up_wake_mbps = mbps;
-	hwmon->down_wake_mbps = MIN_MBPS;
-	ret = hwmon->start_hwmon(hwmon, mbps);
+	hwmon->up_wake_mbps = max(mbps, MIN_MBPS);
+	hwmon->down_wake_mbps = 0;
+	ret = hwmon->start_hwmon(hwmon, hwmon->up_wake_mbps);
 	if (ret < 0) {
 		dev_err(hwmon->dev, "Unable to start HW monitor! (%d)\n", ret);
 		return ret;
@@ -899,8 +903,8 @@ static int configure_hwmon_node(struct bw_hwmon *hwmon)
 	node->decay_rate = 90;
 	node->io_percent = 16;
 	node->bw_step = 190;
-	node->sample_ms = 50;
-	node->window_ms = 50;
+	node->sample_ms = 20;
+	node->window_ms = 40;
 	node->up_scale = 0;
 	node->up_thres = 10;
 	node->down_thres = 0;
@@ -1335,12 +1339,17 @@ void set_zone_thres(struct bwmon *m, unsigned int sample_ms,
 	med = mbps_to_count(hw->down_wake_mbps, sample_ms, m->count_shift);
 	lo = 0;
 
-	if (unlikely((hi > m->thres_lim) || (med > hi) || (lo > med))) {
-		pr_warn("Zone thres larger than hw limit: hi:%u med:%u lo:%u\n",
+	if (unlikely(hi > m->thres_lim)) {
+		dev_dbg(m->dev, "Zone hi thres %u larger than hw limit %u, clamping\n",
+				hi, m->thres_lim);
+		hi = m->thres_lim;
+	}
+
+	if (unlikely((med > hi) || (lo > med))) {
+		pr_warn_ratelimited("Zone thres invalid: hi:%u med:%u lo:%u\n",
 				hi, med, lo);
-		hi = min(hi, m->thres_lim);
-		med = min(med, hi - 1);
-		lo = min(lo, med-1);
+		med = hi ? min(med, hi - 1) : 0;
+		lo = med ? min(lo, med - 1) : 0;
 	}
 
 	switch (type) {
@@ -1674,12 +1683,12 @@ static __always_inline int __start_bw_hwmon(struct bw_hwmon *hw,
 		mon_set_limit(m, limit);
 		break;
 	case MON2:
-		mon_set_zones(m, hw->node->window_ms, type);
+		mon_set_zones(m, hw->node->sample_ms, type);
 		/* Set the zone actions to increment appropriate counters */
 		writel_relaxed(zone_actions, MON2_ZONE_ACTIONS(m));
 		break;
 	case MON3:
-		mon_set_zones(m, hw->node->window_ms, type);
+		mon_set_zones(m, hw->node->sample_ms, type);
 		/* Set the zone actions to increment appropriate counters */
 		writel_relaxed(zone_actions, MON3_ZONE_ACTIONS(m));
 	}

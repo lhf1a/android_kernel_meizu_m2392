@@ -799,22 +799,51 @@ static void aspm_l1ss_init(struct pcie_link_state *link)
 
 #define FLAG(x, y, d)	(((x) & (PCIE_LINK_STATE_##y)) ? d : "")
 
+static bool pcie_aspm_host_dt_prop(struct pci_dev *pdev, const char *prop)
+{
+	struct pci_host_bridge *host = pci_find_host_bridge(pdev->bus);
+	struct device_node *np;
+
+	if (pdev->dev.of_node) {
+		if (of_property_read_bool(pdev->dev.of_node, prop))
+			return true;
+		if (pdev->dev.of_node->parent &&
+		    of_property_read_bool(pdev->dev.of_node->parent, prop))
+			return true;
+	}
+
+	if (host) {
+		np = host->dev.of_node;
+		if (!np && host->dev.parent)
+			np = host->dev.parent->of_node;
+		if (np && of_property_read_bool(np, prop))
+			return true;
+	}
+
+	return false;
+}
+
 static void pcie_aspm_override_default_link_state(struct pcie_link_state *link)
 {
 	struct pci_dev *pdev = link->downstream;
 	u32 override;
 
-	/* For devicetree platforms, enable L0s and L1 by default */
+	/* For devicetree platforms, enable supported L0s, L1, and L1ss by default */
 	if (of_have_populated_dt()) {
 		if (link->aspm_support & PCIE_LINK_STATE_L0S)
 			link->aspm_default |= PCIE_LINK_STATE_L0S;
 		if (link->aspm_support & PCIE_LINK_STATE_L1)
 			link->aspm_default |= PCIE_LINK_STATE_L1;
+		if (link->aspm_support & PCIE_LINK_STATE_L1SS)
+			link->aspm_default |= (link->aspm_support &
+					       PCIE_LINK_STATE_L1SS);
 		override = link->aspm_default & ~link->aspm_enabled;
 		if (override)
-			pci_info(pdev, "ASPM: default states%s%s\n",
+			pci_info(pdev, "ASPM: default states%s%s%s%s\n",
 				 FLAG(override, L0S, " L0s"),
-				 FLAG(override, L1, " L1"));
+				 FLAG(override, L1, " L1"),
+				 FLAG(override, L1_1, " L1.1"),
+				 FLAG(override, L1_2, " L1.2"));
 	}
 }
 
@@ -830,6 +859,10 @@ static void pcie_aspm_cap_init(struct pcie_link_state *link, int blacklist)
 		link->aspm_disable = PCIE_LINK_STATE_ASPM_ALL;
 		return;
 	}
+
+	/* Honor DT L0s opt-out (e.g. QCOM PCIe RC qcom,no-l0s-supported) */
+	if (pcie_aspm_host_dt_prop(parent, "qcom,no-l0s-supported"))
+		parent->aspm_l0s_support = 0;
 
 	/*
 	 * If ASPM not supported, don't mess with the clocks and link,
@@ -882,7 +915,8 @@ static void pcie_aspm_cap_init(struct pcie_link_state *link, int blacklist)
 	if (parent_lnkctl & child_lnkctl & PCI_EXP_LNKCTL_ASPM_L1)
 		link->aspm_enabled |= PCIE_LINK_STATE_L1;
 
-	aspm_l1ss_init(link);
+	if (!pcie_aspm_host_dt_prop(parent, "qcom,no-l1ss-supported"))
+		aspm_l1ss_init(link);
 
 	/* Restore L0s/L1 if they were enabled */
 	if (FIELD_GET(PCI_EXP_LNKCTL_ASPMC, child_lnkctl) ||

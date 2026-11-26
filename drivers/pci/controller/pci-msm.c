@@ -1130,6 +1130,7 @@ static void msm_pcie_config_l1ss_enable_all(struct msm_pcie_dev_t *dev);
 static void msm_pcie_check_l1ss_support_all(struct msm_pcie_dev_t *dev);
 
 static void msm_pcie_config_link_pm(struct msm_pcie_dev_t *dev, bool enable);
+static void msm_pcie_sync_aspm_link_state(struct msm_pcie_dev_t *dev);
 static int msm_pcie_set_link_width(struct msm_pcie_dev_t *pcie_dev,
 				   u16 target_link_width);
 
@@ -5582,6 +5583,7 @@ int msm_pcie_enumerate(u32 rc_idx)
 
 	msm_pcie_check_l1ss_support_all(dev);
 	msm_pcie_config_link_pm(dev, true);
+	msm_pcie_sync_aspm_link_state(dev);
 
 	pci_save_state(pcidev);
 	dev->default_state = pci_store_saved_state(pcidev);
@@ -6329,9 +6331,6 @@ static void msm_pcie_config_l0s_disable_all(struct msm_pcie_dev_t *dev,
 {
 	struct pci_dev *pdev;
 
-	if (!dev->l0s_supported)
-		return;
-
 	list_for_each_entry(pdev, &bus->devices, bus_list) {
 		struct pci_bus *child;
 
@@ -6525,7 +6524,8 @@ static int msm_pcie_config_l1_2_threshold(struct pci_dev *pdev, void *dev)
 
 	l1ss_ctl1_offset = l1ss_cap_id_offset + PCI_L1SS_CTL1;
 
-	msm_pcie_config_clear_set_dword(pdev, l1ss_ctl1_offset, 0,
+	msm_pcie_config_clear_set_dword(pdev, l1ss_ctl1_offset,
+		PCI_L1SS_CTL1_LTR_L12_TH_SCALE | PCI_L1SS_CTL1_LTR_L12_TH_VALUE,
 		(PCI_L1SS_CTL1_LTR_L12_TH_SCALE &
 		(pcie_dev->l1_2_th_scale << l1_2_th_scale_shift)) |
 		(PCI_L1SS_CTL1_LTR_L12_TH_VALUE &
@@ -6558,14 +6558,58 @@ static void msm_pcie_config_link_pm(struct msm_pcie_dev_t *dev, bool enable)
 	if (enable) {
 		msm_pcie_config_common_clock_enable_all(dev);
 		msm_pcie_config_clock_power_management_enable_all(dev);
+		/* Per PCIe r5.0 sec 5.5.4, disable L1/L1ss before reprogramming */
+		msm_pcie_config_l1_disable_all(dev, bus);
+		msm_pcie_config_l1ss_disable_all(dev, bus);
 		msm_pcie_config_l1ss_enable_all(dev);
 		msm_pcie_config_l1_enable_all(dev);
-		msm_pcie_config_l0s_enable_all(dev);
+		if (dev->l0s_supported)
+			msm_pcie_config_l0s_enable_all(dev);
+		else
+			msm_pcie_config_l0s_disable_all(dev, bus);
 	} else {
 		msm_pcie_config_l0s_disable_all(dev, bus);
 		msm_pcie_config_l1_disable_all(dev, bus);
 		msm_pcie_config_l1ss_disable_all(dev, bus);
 	}
+}
+
+static void msm_pcie_sync_aspm_link_state(struct msm_pcie_dev_t *dev)
+{
+	struct pci_dev *child;
+	int state = 0;
+
+	if (!dev->dev || !dev->dev->subordinate)
+		return;
+
+	child = pci_get_slot(dev->dev->subordinate, PCI_DEVFN(0, 0));
+	if (!child)
+		return;
+
+	if (!dev->l0s_supported)
+		pci_disable_link_state(child, PCIE_LINK_STATE_L0S);
+
+	if (dev->l0s_supported)
+		state |= PCIE_LINK_STATE_L0S;
+	if (dev->l1_supported)
+		state |= PCIE_LINK_STATE_L1;
+	if (dev->l1ss_supported) {
+		if (dev->l1_1_aspm_supported)
+			state |= PCIE_LINK_STATE_L1_1;
+		if (dev->l1_2_aspm_supported)
+			state |= PCIE_LINK_STATE_L1_2;
+		if (dev->l1_1_pcipm_supported)
+			state |= PCIE_LINK_STATE_L1_1_PCIPM;
+		if (dev->l1_2_pcipm_supported)
+			state |= PCIE_LINK_STATE_L1_2_PCIPM;
+	}
+	if (dev->clk_power_manage_en)
+		state |= PCIE_LINK_STATE_CLKPM;
+
+	if (state)
+		pci_enable_link_state(child, state);
+
+	pci_dev_put(child);
 }
 
 static void msm_pcie_check_l1ss_support_all(struct msm_pcie_dev_t *dev)
@@ -8314,9 +8358,13 @@ static int msm_pcie_ssr_notifier(struct notifier_block *nb,
 						     nb);
 
 	if (action == QCOM_SSR_BEFORE_SHUTDOWN) {
+		mutex_lock(&pcie_drv->rpmsg_lock);
 		pcie_drv->rc_drv_enabled = 0;
 		pcie_drv->rpdev = NULL;
+		mutex_unlock(&pcie_drv->rpmsg_lock);
 		msm_pcie_drv_notify_client(pcie_drv, MSM_PCIE_EVENT_WAKEUP);
+		msm_pcie_drv_notify_client(pcie_drv,
+					   MSM_PCIE_EVENT_DRV_DISCONNECT);
 	}
 
 	return NOTIFY_OK;

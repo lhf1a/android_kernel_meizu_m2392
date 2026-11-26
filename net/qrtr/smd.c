@@ -4,6 +4,7 @@
  * Copyright (c) 2013, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/atomic.h>
 #include <linux/module.h>
 #include <linux/skbuff.h>
 #include <linux/rpmsg.h>
@@ -14,6 +15,7 @@ struct qrtr_smd_dev {
 	struct qrtr_endpoint ep;
 	struct rpmsg_endpoint *channel;
 	struct device *dev;
+	atomic_t tx_stalled;
 };
 
 /* from smd to qrtr */
@@ -25,6 +27,8 @@ static int qcom_smd_qrtr_callback(struct rpmsg_device *rpdev,
 
 	if (!qdev)
 		return -EAGAIN;
+
+	atomic_set(&qdev->tx_stalled, 0);
 
 	rc = qrtr_endpoint_post(&qdev->ep, data, len);
 	if (rc == -EINVAL) {
@@ -46,7 +50,24 @@ static int qcom_smd_qrtr_send(struct qrtr_endpoint *ep, struct sk_buff *skb)
 	if (rc)
 		goto out;
 
-	rc = rpmsg_send(qdev->channel, skb->data, skb->len);
+	/*
+	 * Once a remote endpoint times out an RX intent request (e.g. during
+	 * DSP crash before SSR teardown completes), avoid blocking every
+	 * subsequent broadcast/close for another 10s per packet. Fall back to
+	 * non-blocking rpmsg_trysend() until remote responds or intents free.
+	 */
+	if (atomic_read(&qdev->tx_stalled)) {
+		rc = rpmsg_trysend(qdev->channel, skb->data, skb->len);
+		if (!rc)
+			atomic_set(&qdev->tx_stalled, 0);
+	} else {
+		rc = rpmsg_send(qdev->channel, skb->data, skb->len);
+		if (rc == -ETIMEDOUT) {
+			dev_warn_ratelimited(qdev->dev,
+					     "qrtr tx timed out; switching to non-blocking sends until remote recovers\n");
+			atomic_set(&qdev->tx_stalled, 1);
+		}
+	}
 
 out:
 	if (rc)

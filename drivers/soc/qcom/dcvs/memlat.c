@@ -364,7 +364,7 @@ static ssize_t show_freq_map(struct kobject *kobj,
 	return cnt;
 }
 
-#define MIN_SAMPLE_MS	4U
+#define MIN_SAMPLE_MS	12U
 #define MAX_SAMPLE_MS	1000U
 static ssize_t store_sample_ms(struct kobject *kobj,
 			struct attribute *attr, const char *buf,
@@ -1732,8 +1732,8 @@ static int memlat_dev_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	dev_data->dev = dev;
-	dev_data->sample_ms = 8;
-	dev_data->cpucp_sample_ms = 8;
+	dev_data->sample_ms = 16;
+	dev_data->cpucp_sample_ms = 16;
 
 	dev_data->num_grps = of_get_available_child_count(dev->of_node);
 	if (!dev_data->num_grps) {
