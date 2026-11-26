@@ -2550,7 +2550,8 @@
 		target = <0xffffffff>;
 
 		__overlay__ {
-			status = "ok";
+			/* Disabled: no SD card slot / CONFIG_MMC_SDHCI_MSM=n; unblocks icc/gcc/ldob8/ldob9 sync_state */
+			status = "disabled";
 			vdd-supply = <0xffffffff>;
 			qcom,vdd-voltage-level = <0x2d0370 0x2d2a80>;
 			qcom,vdd-current-level = <0x00 0xc3500>;

@@ -2553,7 +2553,8 @@
 		target = <0xffffffff>;
 
 		__overlay__ {
-			status = "ok";
+			/* Disabled: no SD card slot / CONFIG_MMC_SDHCI_MSM=n; unblocks icc/gcc/ldob8/ldob9 sync_state */
+			status = "disabled";
 			vdd-supply = <0xffffffff>;
 			qcom,vdd-voltage-level = <0x2d0370 0x2d2a80>;
 			qcom,vdd-current-level = <0x00 0xc3500>;
@@ -8464,7 +8465,8 @@
 				compatible = "qcom,spi-geni";
 
 				stmvl53l5@0 {
-					status = "ok";
+					/* Disabled until stmvl53l5 OOT module is ported; unblocks ldon5/ldon6 sync_state */
+					status = "disabled";
 					rgltr-load-current = <0xc350 0x25d78>;
 					rgltr-max-voltage = <0x2ab980 0x1b7740>;
 					rgltr-min-voltage = <0x2ab980 0x1b7740>;
@@ -13984,6 +13986,7 @@
 				};
 
 				dsi_nt37290_boe_cmd: qcom,mdss_dsi_nt37290_boe_cmd {
+					/* Do not enable qcom,ulps-enabled: CMD-mode Idle PC ULPS causes visible flicker on BOE NT37290 */
 					phandle = <0x18d>;
 					qcom,esd-check-enabled;
 					qcom,mdss-dsi-panel-status-read-length = <0x01>;
@@ -14434,6 +14437,7 @@
 				};
 
 				dsi_nt37290_boe_pvt_cmd: qcom,mdss_dsi_nt37290_boe_pvt_cmd {
+					/* Do not enable qcom,ulps-enabled: CMD-mode Idle PC ULPS causes visible flicker on BOE NT37290 */
 					phandle = <0x18e>;
 					qcom,esd-check-enabled;
 					qcom,mdss-dsi-panel-status-read-length = <0x01>;
@@ -16128,6 +16132,7 @@
 				interrupt-parent = <0xffffffff>;
 				clock-names = "uwb_refclk", "sleep_clk";
 				clocks = <0xffffffff 0x1d 0xffffffff>;
+				nxp,sr100-rfclk-ctrl-mode = "none";
 				nxp,sr100-rfvdd-1p8-current = <0x445c0>;
 				nxp,sr100-rfvdd-1p8-voltage = <0x1adb00 0x1b7740>;
 				nxp,sr100-rfvdd-1p8-supply = <0x1bf>;

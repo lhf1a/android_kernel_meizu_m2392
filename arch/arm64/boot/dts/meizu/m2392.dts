@@ -10382,7 +10382,7 @@
 			};
 
 			cpu-1-2 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x07>;
 
@@ -10436,7 +10436,7 @@
 			};
 
 			cpu-1-3 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x08>;
 
@@ -10490,7 +10490,7 @@
 			};
 
 			cpu-1-4 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x09>;
 
@@ -10544,7 +10544,7 @@
 			};
 
 			cpu-1-5 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x0a>;
 
@@ -10598,7 +10598,7 @@
 			};
 
 			cpu-1-6 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x0b>;
 
@@ -10652,7 +10652,7 @@
 			};
 
 			cpu-1-7 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x0c>;
 
@@ -10706,7 +10706,7 @@
 			};
 
 			cpu-1-8 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x0d>;
 
@@ -10760,7 +10760,7 @@
 			};
 
 			cpu-1-9 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x0e>;
 
@@ -10814,7 +10814,7 @@
 			};
 
 			cpu-1-10 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xa0 0x0f>;
 
@@ -11024,7 +11024,7 @@
 			};
 
 			nspss-0 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xc1 0x04>;
 
@@ -11066,7 +11066,7 @@
 			};
 
 			nspss-1 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xc1 0x05>;
 
@@ -11108,7 +11108,7 @@
 			};
 
 			nspss-2 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xc1 0x06>;
 
@@ -11150,7 +11150,7 @@
 			};
 
 			nspss-3 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xc1 0x07>;
 
@@ -11213,7 +11213,7 @@
 			};
 
 			ddr {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xc1 0x09>;
 
@@ -11574,7 +11574,7 @@
 			};
 
 			gpuss-0 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x01>;
 
@@ -11616,7 +11616,7 @@
 			};
 
 			gpuss-1 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x02>;
 
@@ -11658,7 +11658,7 @@
 			};
 
 			gpuss-2 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x03>;
 
@@ -11700,7 +11700,7 @@
 			};
 
 			gpuss-3 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x04>;
 
@@ -11742,7 +11742,7 @@
 			};
 
 			gpuss-4 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x05>;
 
@@ -11784,7 +11784,7 @@
 			};
 
 			gpuss-5 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x06>;
 
@@ -11826,7 +11826,7 @@
 			};
 
 			gpuss-6 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x07>;
 
@@ -11868,7 +11868,7 @@
 			};
 
 			gpuss-7 {
-				polling-delay-passive = <0x0a>;
+				polling-delay-passive = <0x32>;
 				polling-delay = <0x00>;
 				thermal-sensors = <0xdc 0x08>;
 
@@ -11953,6 +11953,7 @@
 		};
 
 		spmi0_debug_bus: qcom,spmi-debug@10b14000 {
+			status = "disabled";
 			compatible = "qcom,spmi-pmic-arb-debug";
 			reg = <0x10b14000 0x60 0x221c8784 0x04>;
 			reg-names = "core", "fuse";
@@ -12240,7 +12241,7 @@
 				compatible = "qcom,gpu-pwrlevel-bins";
 
 				qcom,gpu-pwrlevels-0 {
-					qcom,initial-pwrlevel = <0x08>;
+					qcom,initial-pwrlevel = <0x09>;
 					qcom,sku-codes = <0x03 0x06 0x300f1 0x300f3 0x500f1 0x500f3 0x700f1 0x700f2 0x700fe 0x700ff>;
 					#size-cells = <0x00>;
 					#address-cells = <0x01>;
@@ -12346,7 +12347,7 @@
 				};
 
 				qcom,gpu-pwrlevels-1 {
-					qcom,initial-pwrlevel = <0x07>;
+					qcom,initial-pwrlevel = <0x08>;
 					qcom,sku-codes = <0x00>;
 					#size-cells = <0x00>;
 					#address-cells = <0x01>;
@@ -12708,6 +12709,7 @@
 		};
 
 		tpdm_swao_prio_0: tpdm@10b09000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10b09000 0x1000>;
@@ -12731,6 +12733,7 @@
 		};
 
 		tpdm_swao_prio_1: tpdm@10b0a000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10b0a000 0x1000>;
@@ -12754,6 +12757,7 @@
 		};
 
 		tpdm_swao_prio_2: tpdm@10b0b000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10b0b000 0x1000>;
@@ -12777,6 +12781,7 @@
 		};
 
 		tpdm_swao_prio_3: tpdm@10b0c000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10b0c000 0x1000>;
@@ -12800,6 +12805,7 @@
 		};
 
 		tpdm_lpass: tpdm@10844000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10844000 0x1000>;
@@ -12823,6 +12829,7 @@
 		};
 
 		tpdm_ddr_ch02: tpdm@10d20000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10d20000 0x1000>;
@@ -12846,6 +12853,7 @@
 		};
 
 		tpdm_ddr_ch13: tpdm@10d30000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10d30000 0x1000>;
@@ -12917,6 +12925,7 @@
 		};
 
 		tpdm_video: tpdm@10830000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10830000 0x1000>;
@@ -12940,6 +12949,7 @@
 		};
 
 		tpdm_mdss: tpdm@10c60000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10c60000 0x1000>;
@@ -12963,6 +12973,7 @@
 		};
 
 		tpdm_mm: tpdm@10c08000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10c08000 0x1000>;
@@ -12986,6 +12997,7 @@
 		};
 
 		tpdm_rdpm: tpdm@10c38000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10c38000 0x1000>;
@@ -13009,6 +13021,7 @@
 		};
 
 		tpdm_rdpm_mx: tpdm@10c39000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10c39000 0x1000>;
@@ -13032,6 +13045,7 @@
 		};
 
 		tpdm_turing: tpdm@10980000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10980000 0x1000>;
@@ -13074,6 +13088,7 @@
 		};
 
 		tpdm_gpu: tpdm@10900000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10900000 0x1000>;
@@ -13097,6 +13112,7 @@
 		};
 
 		tpdm_prng: tpdm@10841000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10841000 0x1000>;
@@ -13120,6 +13136,7 @@
 		};
 
 		tpdm_qm: tpdm@109d0000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x109d0000 0x1000>;
@@ -13143,6 +13160,7 @@
 		};
 
 		tpdm_gcc: tpdm@1082c000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x1082c000 0x1000>;
@@ -13214,6 +13232,7 @@
 		};
 
 		tpdm_dlct: tpdm@10c28000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10c28000 0x1000>;
@@ -13237,6 +13256,7 @@
 		};
 
 		tpdm_ipcc: tpdm@10c29000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10c29000 0x1000>;
@@ -13260,6 +13280,7 @@
 		};
 
 		tpdm_swao_1: tpdm@10b0d000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10b0d000 0x1000>;
@@ -13302,6 +13323,7 @@
 		};
 
 		tpdm_spdm: tpdm@1000f000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x1000f000 0x1000>;
@@ -13325,6 +13347,7 @@
 		};
 
 		stm: stm@10002000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb962>;
 			reg = <0x10002000 0x1000 0x16280000 0x180000>;
@@ -13348,6 +13371,7 @@
 		};
 
 		tpdm_dcc: tpdm@10003000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10003000 0x1000>;
@@ -13479,6 +13503,7 @@
 		};
 
 		tpdm_dl_south: tpdm@109c0000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x109c0000 0x1000>;
@@ -13502,6 +13527,7 @@
 		};
 
 		tpdm_dl_north: tpdm@10ac0000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10ac0000 0x1000>;
@@ -13525,6 +13551,7 @@
 		};
 
 		tpdm_llm_silver: tpdm@138a0000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x138a0000 0x1000>;
@@ -13548,6 +13575,7 @@
 		};
 
 		tpdm_llm_gold: tpdm@138b0000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x138b0000 0x1000>;
@@ -13571,6 +13599,7 @@
 		};
 
 		tpdm_apss_llm: tpdm@138c0000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x138c0000 0x1000>;
@@ -13594,6 +13623,7 @@
 		};
 
 		tpdm_actpm: tpdm@13860000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x13860000 0x1000>;
@@ -13617,6 +13647,7 @@
 		};
 
 		tpdm_apss: tpdm@13861000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x13861000 0x1000>;
@@ -13640,6 +13671,7 @@
 		};
 
 		tpdm_modem_0: tpdm@10800000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10800000 0x1000>;
@@ -13838,6 +13870,7 @@
 		};
 
 		tpdm_tmess_1: tpdm@10cc1000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10cc1000 0x1000>;
@@ -13881,6 +13914,7 @@
 		};
 
 		tpdm_llcc_0: tpdm@10d40000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10d40000 0x1000>;
@@ -13904,6 +13938,7 @@
 		};
 
 		tpdm_llcc_1: tpdm@10d41000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10d41000 0x1000>;
@@ -13927,6 +13962,7 @@
 		};
 
 		tpdm_llcc_2: tpdm@10d42000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10d42000 0x1000>;
@@ -13950,6 +13986,7 @@
 		};
 
 		tpdm_llcc_3: tpdm@10d43000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb968>;
 			reg = <0x10d43000 0x1000>;
@@ -13973,6 +14010,7 @@
 		};
 
 		tpda_ddr_llcc: tpda@10d09000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x10d09000 0x1000>;
@@ -14195,6 +14233,7 @@
 		};
 
 		funnel_gfx_dl: funnel@10902000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10902000 0x1000>;
@@ -14253,6 +14292,7 @@
 		};
 
 		funnel_video: funnel@10832000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10832000 0x1000>;
@@ -14286,6 +14326,7 @@
 		};
 
 		funnel_multimedia: funnel@10c0a000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10c0a000 0x1000>;
@@ -14340,6 +14381,7 @@
 		};
 
 		funnel_lpass: funnel@10846000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10846000 0x1000>;
@@ -14373,6 +14415,7 @@
 		};
 
 		funnel_ddr_ch02: funnel@10d22000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10d22000 0x1000>;
@@ -14406,6 +14449,7 @@
 		};
 
 		funnel_ddr_ch13: funnel@10d32000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10d32000 0x1000>;
@@ -14458,6 +14502,7 @@
 		};
 
 		funnel_ddr_dl1: funnel@10d0a000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10d0a000 0x1000>;
@@ -14506,6 +14551,7 @@
 		};
 
 		funnel_ddr_dl0: funnel@10d03000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10d03000 0x1000>;
@@ -14659,6 +14705,7 @@
 		};
 
 		funnel_turing: funnel@10983000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10983000 0x1000>;
@@ -14770,6 +14817,7 @@
 		};
 
 		funnel_dl_west: funnel@10c3a000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10c3a000 0x1000>;
@@ -14868,6 +14916,7 @@
 		};
 
 		tpda_dl_south: tpda@109c1000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x109c1000 0x1000>;
@@ -14925,6 +14974,7 @@
 		};
 
 		funnel_dl_south: funnel@109c2000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x109c2000 0x1000>;
@@ -14958,6 +15008,7 @@
 		};
 
 		tpda_tmess: tpda@10cc4000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x10cc4000 0x1000>;
@@ -15014,6 +15065,7 @@
 		};
 
 		funnel_tmess: funnel@10cc5000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10cc5000 0x1000>;
@@ -15047,6 +15099,7 @@
 		};
 
 		tpda_dl_north: tpda@10ac1000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x10ac1000 0x1000>;
@@ -15095,6 +15148,7 @@
 		};
 
 		funnel_dl_north: funnel@10ac2000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10ac2000 0x1000>;
@@ -15149,6 +15203,7 @@
 		};
 
 		tpda_modem: tpda@10803000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x10803000 0x1000>;
@@ -15197,6 +15252,7 @@
 		};
 
 		funnel_modem_q6_dup: funnel@1080d000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x1080d000 0x1000 0x1080c000 0x1000>;
@@ -15234,6 +15290,7 @@
 		};
 
 		funnel_modem_q6: funnel@1080c000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x1080c000 0x1000>;
@@ -15279,6 +15336,7 @@
 		};
 
 		funnel_modem: funnel@10804000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10804000 0x1000>;
@@ -15333,6 +15391,7 @@
 		};
 
 		tpda_apss: tpda@13863000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x13863000 0x1000>;
@@ -15408,6 +15467,7 @@
 		};
 
 		funnel_apss: funnel@13810000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x13810000 0x1000>;
@@ -15453,6 +15513,7 @@
 		};
 
 		tpda_dl_center: tpda@10c2b000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x10c2b000 0x1000>;
@@ -15663,6 +15724,7 @@
 		};
 
 		funnel_dl_center: funnel@10c2c000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10c2c000 0x1000>;
@@ -15726,6 +15788,7 @@
 		};
 
 		tpda_qdss: tpda@10004000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x10004000 0x1000>;
@@ -15772,6 +15835,7 @@
 		};
 
 		funnel_in0: funnel@10041000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10041000 0x1000>;
@@ -15826,6 +15890,7 @@
 		};
 
 		funnel_in1: funnel@10042000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10042000 0x1000>;
@@ -15898,6 +15963,7 @@
 		};
 
 		funnel_qdss: funnel@10045000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10045000 0x1000>;
@@ -15943,6 +16009,7 @@
 		};
 
 		tpda_aoss: tpda@10b08000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb969>;
 			reg = <0x10b08000 0x1000>;
@@ -16018,6 +16085,7 @@
 		};
 
 		funnel_aoss: funnel@10b04000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb908>;
 			reg = <0x10b04000 0x1000>;
@@ -16099,6 +16167,7 @@
 		};
 
 		tmc_etf: tmc@10b05000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb961>;
 			reg = <0x10b05000 0x1000>;
@@ -16132,6 +16201,7 @@
 		};
 
 		replicator_swao: replicator@10b06000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb909>;
 			reg = <0x10b06000 0x1000>;
@@ -16177,6 +16247,7 @@
 		};
 
 		replicator_qdss: replicator@10046000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb909>;
 			reg = <0x10046000 0x1000>;
@@ -16212,6 +16283,7 @@
 		};
 
 		replicator_etr: replicator@1004e000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb909>;
 			reg = <0x1004e000 0x1000>;
@@ -16257,6 +16329,7 @@
 		};
 
 		tmc_etr: tmc@10048000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb961>;
 			reg = <0x10048000 0x1000 0x10064000 0x16000>;
@@ -16293,6 +16366,7 @@
 		};
 
 		tmc_etr1: tmc@1004f000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb961>;
 			reg = <0x1004f000 0x1000>;
@@ -16339,6 +16413,7 @@
 		};
 
 		swao_csr: csr@10b11000 {
+			status = "disabled";
 			compatible = "qcom,coresight-csr";
 			reg = <0x10b11000 0x1000 0x10b110f8 0x50>;
 			reg-names = "csr-base", "msr-base";
@@ -16352,6 +16427,7 @@
 		};
 
 		qc_cti: cti@10010000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10010000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16366,6 +16442,7 @@
 		};
 
 		cti0: cti@10c2a000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10c2a000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16377,6 +16454,7 @@
 		};
 
 		dlmm_cti0: cti@10c09000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10c09000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16388,6 +16466,7 @@
 		};
 
 		ddr_dl_0_cti_0: cti@10d02000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10d02000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16399,6 +16478,7 @@
 		};
 
 		ddr_ch02_dl_cti_0: cti@10d21000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10d21000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16410,6 +16490,7 @@
 		};
 
 		ddr_ch13_dl_cti_0: cti@10d31000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10d31000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16421,6 +16502,7 @@
 		};
 
 		lpass_dl_cti: cti@10845000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10845000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16466,6 +16548,7 @@
 		};
 
 		iris_dl_cti: cti@10831000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10831000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16477,6 +16560,7 @@
 		};
 
 		mdss_dl_cti: cti@10c61000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10c61000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16488,6 +16572,7 @@
 		};
 
 		turing_dl_cti_0: cti@10982000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10982000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16499,6 +16584,7 @@
 		};
 
 		turing_q6_cti: cti@1098b000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x1098b000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16509,6 +16595,7 @@
 		};
 
 		swao_cti: cti@10b00000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10b00000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16532,6 +16619,7 @@
 		};
 
 		ddr_dl_1_cti_0: cti@10d08000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10d08000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16598,6 +16686,7 @@
 		};
 
 		apss_cti0: cti@138e0000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x138e0000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16608,6 +16697,7 @@
 		};
 
 		apss_cti1: cti@138f0000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x138f0000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16618,6 +16708,7 @@
 		};
 
 		apss_cti2: cti@13900000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x13900000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16662,6 +16753,7 @@
 		};
 
 		mss_q6_cti: cti@1080b000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x1080b000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16751,6 +16843,7 @@
 		};
 
 		modem_tp_cti: cti@10802000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x10802000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16762,6 +16855,7 @@
 		};
 
 		apss_atb_cti: cti@13862000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x13862000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16784,6 +16878,7 @@
 		};
 
 		cpu0: cti@12010000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12010000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16806,6 +16901,7 @@
 		};
 
 		cpu1: cti@12020000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12020000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16816,6 +16912,7 @@
 		};
 
 		cpu2: cti@12030000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12030000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16826,6 +16923,7 @@
 		};
 
 		cpu3: cti@12040000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12040000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16836,6 +16934,7 @@
 		};
 
 		cpu4: cti@12050000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12050000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16846,6 +16945,7 @@
 		};
 
 		cpu5: cti@112060000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12060000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16856,6 +16956,7 @@
 		};
 
 		cpu6: cti@12070000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12070000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16866,6 +16967,7 @@
 		};
 
 		cpu7: cti@12080000 {
+			status = "disabled";
 			compatible = "arm,coresight-cti", "arm,primecell";
 			reg = <0x12080000 0x1000>;
 			arm,primecell-periphid = <0xbb922>;
@@ -16876,6 +16978,7 @@
 		};
 
 		ipcb_tgu: tgu@10b0e000 {
+			status = "disabled";
 			compatible = "arm,primecell";
 			arm,primecell-periphid = <0xbb999>;
 			reg = <0x10b0e000 0x1000>;
@@ -18533,6 +18636,7 @@
 				};
 
 				nq@64 {
+					status = "disabled";
 					rtc6226,vio-supply-voltage = <0x1b7740 0x1b7740>;
 					vio-supply = <0x2ee>;
 					rtc6226,vdd-load = <0x3a98>;
@@ -19283,7 +19387,8 @@
 			compatible = "qcom,cc-cooling-devices";
 
 			apc1_cluster: qcom,apc1-cluster {
-				qcom,cpus = <0x1a 0x1e>;
+				qcom,cluster0 = <0x1a 0x1b 0x1c 0x1d>;
+				qcom,cluster1 = <0x1e>;
 				#cooling-cells = <0x02>;
 				phandle = <0x49c>;
 			};
