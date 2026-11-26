@@ -643,7 +643,7 @@ static int adc5_gen3_add_aux_tm_device(struct adc5_chip *adc, int id)
 	if (!aux_device)
 		return -ENOMEM;
 
-	aux_device->aux_dev.name = "adc5_tm_gen3";
+	aux_device->aux_dev.name = "adc5_tm";
 	aux_device->aux_dev.id = id;
 	aux_device->aux_dev.dev.parent = adc->dev;
 	aux_device->aux_dev.dev.release = adc5_gen3_aux_device_release;

@@ -226,7 +226,7 @@ config QCOM_RPMH
 
 config MEIZU_DEVICE_INFO
 	tristate "Meizu bootloader board identity"
-	depends on OF && PROC_FS
+	depends on OF && PROC_FS && QCOM_SMEM
 
 config MSM_SPCOM
 	tristate "Qualcomm secure processor RPMSG character devices"

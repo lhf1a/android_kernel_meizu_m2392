@@ -109,6 +109,12 @@ void qcom_minidump(struct rproc *rproc, unsigned int minidump_id,
 
 	/* Get subsystem table of contents using the minidump id */
 	subsystem = &toc->subsystems[minidump_id];
+	dev_info(&rproc->dev,
+		 "minidump[%u]: base=0x%llx status=%u enabled=%u encr=%u count=%u\n",
+		 minidump_id, (unsigned long long)le64_to_cpu(subsystem->regions_baseptr),
+		 le32_to_cpu(subsystem->status), le32_to_cpu(subsystem->enabled),
+		 le32_to_cpu(subsystem->encryption_status),
+		 le32_to_cpu(subsystem->region_count));
 
 	/**
 	 * Collect minidump if SS ToC is valid and segment table
@@ -117,7 +123,10 @@ void qcom_minidump(struct rproc *rproc, unsigned int minidump_id,
 	if (subsystem->regions_baseptr == 0 ||
 	    le32_to_cpu(subsystem->status) != 1 ||
 	    le32_to_cpu(subsystem->enabled) != MINIDUMP_SS_ENABLED) {
-		return rproc_coredump(rproc);
+		dev_warn(&rproc->dev,
+			 "minidump[%u] disabled/uninitialized; skipping full coredump to avoid XPU fault\n",
+			 minidump_id);
+		return;
 	}
 
 	if (le32_to_cpu(subsystem->encryption_status) != MINIDUMP_SS_ENCR_DONE) {

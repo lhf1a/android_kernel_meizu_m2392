@@ -453,7 +453,7 @@ static int adc_tm5_probe(struct auxiliary_device *aux_dev,
 }
 
 static const struct auxiliary_device_id adctm5_auxiliary_id_table[] = {
-	{ .name = "qcom_spmi_adc5_gen3.adc5_tm_gen3" },
+	{ .name = "qcom_spmi_adc5_gen3.adc5_tm" },
 	{ }
 };
 MODULE_DEVICE_TABLE(auxiliary, adctm5_auxiliary_id_table);

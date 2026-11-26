@@ -11,11 +11,43 @@
 #include <linux/of.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
+#include <linux/slab.h>
+#include <linux/soc/qcom/smem.h>
 #include <linux/meizu_info.h>
 
-static char sn[16], chipid[64], psn[32], imei1[16], imei2[16], meid[16];
-static char socid[12], sw_version[16], bl_version[16], color[5];
-static char ddr_manufacturer[16];
+#define SMEM_ID_VENDOR0		134
+#define STAR_UNIT_INFO_MAGIC	0x77665544U
+#define STAR_UNIT_INFO_SIZE	1024
+
+struct star_chosen_info {
+	u32 hwrev;
+	u32 hwconf;
+	u32 swid;
+	char prod[20];
+	char cpu[32];
+	char ram[32];
+	bool present;
+};
+
+struct star_unit_info {
+	u32 magic;
+	u32 hwrev;
+	u32 hwconf;
+	char device[20];
+	u32 swid;
+	u64 reserved;
+	u8 pad[STAR_UNIT_INFO_SIZE - 44];
+} __packed;
+
+static struct star_chosen_info star_chosen;
+static struct proc_dir_entry *unitinfo_entry;
+
+static char sn[32], chipid[64], psn[32], imei1[32], imei2[32], meid[32];
+static char socid[32], sw_version[32], bl_version[32], color[16];
+static char ddr_manufacturer[32];
+static char model_name[16] = "m2391";
+static char project_name[32];
+static bool project_is_str;
 static u32 bl_unlock, sec, sec_stage, panel_id, rf_id;
 static u32 project_id, hw_version, dp_exist, rtx, ssr_flag;
 static struct proc_dir_entry *info_dir;
@@ -69,7 +101,7 @@ static int info_show(struct seq_file *seq, void *unused)
 	case INFO_DDR: text = ddr_manufacturer; break;
 	case INFO_CHIPID: text = chipid; break;
 	case INFO_COLOR: text = color; break;
-	case INFO_MODEL: text = "m2391"; break;
+	case INFO_MODEL: text = model_name; break;
 	case INFO_SW: text = sw_version; break;
 	case INFO_BL: text = bl_version; break;
 	case INFO_SOC: text = "SM8550"; break;
@@ -89,7 +121,12 @@ static int info_show(struct seq_file *seq, void *unused)
 	case INFO_UNLOCK: seq_printf(seq, "%d\n", bl_unlock); break;
 	case INFO_RF: seq_printf(seq, "0x%x\n", rf_id); break;
 	case INFO_MP: seq_printf(seq, "%d\n", hw_version > 14); break;
-	case INFO_PROJECT: seq_printf(seq, "0x%02x\n", project_id); break;
+	case INFO_PROJECT:
+		if (project_is_str)
+			text = project_name;
+		else
+			seq_printf(seq, "0x%02x\n", project_id);
+		break;
 	case INFO_HW: seq_printf(seq, "0x%x\n", hw_version); break;
 	case INFO_DP_TYPE:
 		seq_puts(seq, dp_exist == 1 ? "fulldump\n" :
@@ -110,76 +147,204 @@ static const struct proc_ops info_ops = {
 	.proc_lseek = seq_lseek, .proc_release = single_release,
 };
 
-static int read_string(struct device_node *node, const char *name,
-		char *buffer, size_t size)
+static void read_opt_string(struct device_node *node, const char *name,
+		char *buffer, size_t size, const char *fallback)
 {
-	const char *value;
-	int ret = of_property_read_string(node, name, &value);
+	const char *value = NULL;
 
-	if (ret)
-		return ret;
-	/* Reject malformed overlong boot properties instead of corrupting the
-	 * adjacent security/identity state as stock unbounded copies could do.
-	 */
-	return strscpy(buffer, value, size) < 0 ? -E2BIG : 0;
+	if (!node || of_property_read_string(node, name, &value) || !value) {
+		if (fallback)
+			strscpy(buffer, fallback, size);
+		else if (size)
+			buffer[0] = '\0';
+		return;
+	}
+	strscpy(buffer, value, size);
+}
+
+static int read_opt_u32_or_str(struct device_node *node, const char *name, u32 *out)
+{
+	const struct property *prop;
+	const char *s = NULL;
+	int len = 0;
+
+	if (!node)
+		return -EINVAL;
+	prop = of_find_property(node, name, &len);
+	if (!prop)
+		return -EINVAL;
+	if (len == sizeof(u32))
+		return of_property_read_u32(node, name, out);
+	if (!of_property_read_string(node, name, &s) && s)
+		return kstrtou32(s, 0, out);
+	return -EINVAL;
+}
+
+static int unitinfo_show(struct seq_file *seq, void *unused)
+{
+	seq_printf(seq, "Hardware Revision\t: 0x%02X\n", star_chosen.hwrev);
+	seq_printf(seq, "Hardware Config\t\t: 0x%02x\n", star_chosen.hwconf);
+	seq_printf(seq, "Software Revision\t: 0x%02X\n", star_chosen.swid);
+	seq_printf(seq, "Device\t\t\t: %s\n", star_chosen.prod);
+	seq_printf(seq, "CPU\t\t\t: %s\n", star_chosen.cpu);
+	seq_printf(seq, "RAM\t\t\t: %s\n", star_chosen.ram);
+	return 0;
+}
+
+static int unitinfo_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, unitinfo_show, NULL);
+}
+
+static const struct proc_ops unitinfo_ops = {
+	.proc_open = unitinfo_open,
+	.proc_read = seq_read,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+};
+
+static void star_unit_smem_init(void)
+{
+	struct device_node *chosen;
+	struct star_unit_info *tmp;
+	void *smem_ptr;
+	size_t size = 0;
+	const char *s = NULL;
+	int ret;
+
+	BUILD_BUG_ON(sizeof(struct star_unit_info) != STAR_UNIT_INFO_SIZE);
+
+	chosen = of_find_node_by_path("/chosen");
+	if (!chosen)
+		return;
+
+	if (of_property_read_string(chosen, "star,prod", &s) || !s || !s[0]) {
+		of_node_put(chosen);
+		return;
+	}
+
+	star_chosen.present = true;
+	strscpy(star_chosen.prod, s, sizeof(star_chosen.prod));
+	of_property_read_u32(chosen, "star,hwrev", &star_chosen.hwrev);
+	of_property_read_u32(chosen, "star,hwconf", &star_chosen.hwconf);
+	of_property_read_u32(chosen, "star,swid", &star_chosen.swid);
+	read_opt_string(chosen, "star,cpu", star_chosen.cpu, sizeof(star_chosen.cpu), "");
+	read_opt_string(chosen, "star,ram", star_chosen.ram, sizeof(star_chosen.ram), "");
+	of_node_put(chosen);
+
+	tmp = kzalloc(sizeof(*tmp), GFP_KERNEL);
+	if (!tmp) {
+		pr_err("mz_info: failed to allocate star_unit_info\n");
+		return;
+	}
+
+	tmp->magic = STAR_UNIT_INFO_MAGIC;
+	tmp->hwrev = star_chosen.hwrev;
+	tmp->hwconf = star_chosen.hwconf;
+	strscpy(tmp->device, star_chosen.prod, sizeof(tmp->device));
+	tmp->swid = star_chosen.swid;
+
+	pr_info("star_unit_info (SMEM) for modem: magic = 0x%08x, device = '%s', hwrev = 0x%x, hwconf = 0x%x, swid = 0x%x\n",
+		tmp->magic, tmp->device, tmp->hwrev, tmp->hwconf, tmp->swid);
+
+	ret = qcom_smem_alloc(QCOM_SMEM_HOST_ANY, SMEM_ID_VENDOR0, STAR_UNIT_INFO_SIZE);
+	if (ret < 0 && ret != -EEXIST) {
+		pr_err("mz_info: failed to allocate SMEM_ID_VENDOR0: %d\n", ret);
+		kfree(tmp);
+		goto create_unitinfo;
+	}
+
+	smem_ptr = qcom_smem_get(QCOM_SMEM_HOST_ANY, SMEM_ID_VENDOR0, &size);
+	if (IS_ERR(smem_ptr) || size < sizeof(*tmp)) {
+		pr_err("mz_info: failed to get SMEM_ID_VENDOR0 (ptr=%pe, size=%zu)\n",
+		       smem_ptr, size);
+	} else {
+		memcpy(smem_ptr, tmp, sizeof(*tmp));
+	}
+	kfree(tmp);
+
+create_unitinfo:
+	unitinfo_entry = proc_create("unitinfo", 0444, NULL, &unitinfo_ops);
 }
 
 static int __init mz_info_init(void)
 {
 	struct device_node *node = of_find_node_by_path("/bootinfo");
-	u32 software;
+	struct device_node *root = of_find_node_by_path("/");
+	const struct property *prop;
+	const char *star_model = NULL;
+	int len = 0;
 	size_t i;
-	int ret;
 
-	if (!node)
-		return -ENODEV;
-#define READ_VALUE(name, dest) do { \
-	ret = of_property_read_u32(node, name, &(dest)); \
-	if (ret) goto put_node; \
-} while (0)
-#define READ_STRING(name, dest) do { \
-	ret = read_string(node, name, dest, sizeof(dest)); \
-	if (ret) goto put_node; \
-} while (0)
-	READ_VALUE("sec", sec);
-	READ_VALUE("sec_stage", sec_stage);
-	READ_STRING("psn", psn);
-	READ_STRING("sn", sn);
-	READ_STRING("imei1", imei1);
-	READ_STRING("imei2", imei2);
-	READ_STRING("meid", meid);
-	READ_STRING("socid", socid);
-	READ_VALUE("rf_id", rf_id);
-	READ_VALUE("project_id", project_id);
-	READ_VALUE("hw_version", hw_version);
-	READ_VALUE("sw_version", software);
-	snprintf(sw_version, sizeof(sw_version), "0x%08X", software);
-	READ_VALUE("bl_unlock", bl_unlock);
-	READ_VALUE("dp_exist", dp_exist);
-	READ_VALUE("lock_flag", rtx);
-	READ_STRING("color", color);
-	ret = read_string(node, "bl_version", bl_version, sizeof(bl_version));
-	if (ret == -E2BIG)
-		goto put_node;
-	if (ret)
+	star_unit_smem_init();
+
+	if (root) {
+		if (!of_property_read_string(root, "star,model", &star_model) &&
+		    !strcmp(star_model, "mars"))
+			strscpy(model_name, "m2392", sizeof(model_name));
+		of_node_put(root);
+	}
+
+	if (!node) {
+		pr_warn("mz_info: /bootinfo node missing, using defaults\n");
 		strscpy(bl_version, "unknown", sizeof(bl_version));
-	if (of_property_read_u32(node, "dis_id", &panel_id))
-		panel_id = 0;
-	ret = read_string(node, "ddr_manufacturer", ddr_manufacturer,
-			sizeof(ddr_manufacturer));
-	if (ret == -E2BIG)
-		goto put_node;
-	if (ret)
 		strscpy(ddr_manufacturer, "Unkown", sizeof(ddr_manufacturer));
-	of_property_read_u32(node, "ssr_flag", &ssr_flag);
-	snprintf(chipid, sizeof(chipid), "%s%s%021X", psn, socid, 0);
-	ret = 0;
-put_node:
+		strscpy(sw_version, "unknown", sizeof(sw_version));
+		goto create_proc;
+	}
+
+	read_opt_u32_or_str(node, "sec", &sec);
+	read_opt_u32_or_str(node, "sec_stage", &sec_stage);
+	read_opt_u32_or_str(node, "rf_id", &rf_id);
+	read_opt_u32_or_str(node, "bl_unlock", &bl_unlock);
+	read_opt_u32_or_str(node, "dp_exist", &dp_exist);
+	read_opt_u32_or_str(node, "lock_flag", &rtx);
+	read_opt_u32_or_str(node, "dis_id", &panel_id);
+	read_opt_u32_or_str(node, "ssr_flag", &ssr_flag);
+	read_opt_u32_or_str(node, "hw_version", &hw_version);
+
+	prop = of_find_property(node, "project_id", &len);
+	if (prop && len == sizeof(u32)) {
+		of_property_read_u32(node, "project_id", &project_id);
+		project_is_str = false;
+	} else if (prop) {
+		read_opt_string(node, "project_id", project_name, sizeof(project_name), "");
+		project_is_str = project_name[0] != '\0';
+	}
+
+	prop = of_find_property(node, "sw_version", &len);
+	if (prop && len == sizeof(u32)) {
+		u32 software = 0;
+
+		if (!of_property_read_u32(node, "sw_version", &software))
+			snprintf(sw_version, sizeof(sw_version), "0x%08X", software);
+	} else {
+		read_opt_string(node, "sw_version", sw_version, sizeof(sw_version), "unknown");
+	}
+
+	read_opt_string(node, "psn", psn, sizeof(psn), "");
+	read_opt_string(node, "sn", sn, sizeof(sn), "");
+	read_opt_string(node, "imei1", imei1, sizeof(imei1), "");
+	read_opt_string(node, "imei2", imei2, sizeof(imei2), "");
+	read_opt_string(node, "meid", meid, sizeof(meid), "");
+	read_opt_string(node, "socid", socid, sizeof(socid), "");
+	read_opt_string(node, "color", color, sizeof(color), "");
+	read_opt_string(node, "bl_version", bl_version, sizeof(bl_version), "unknown");
+
+	if (of_find_property(node, "ddr_manufacturer", NULL))
+		read_opt_string(node, "ddr_manufacturer", ddr_manufacturer,
+				sizeof(ddr_manufacturer), "Unkown");
+	else
+		read_opt_string(node, "ddr_vendor", ddr_manufacturer,
+				sizeof(ddr_manufacturer), "Unkown");
+
+	read_opt_string(node, "chipid", chipid, sizeof(chipid), "");
+	if (!chipid[0])
+		snprintf(chipid, sizeof(chipid), "%s%s%021X", psn, socid, 0);
+
 	of_node_put(node);
-	if (ret)
-		return ret;
-#undef READ_VALUE
-#undef READ_STRING
+
+create_proc:
 	info_dir = proc_mkdir("mz_info", NULL);
 	if (!info_dir)
 		return -ENOMEM;
@@ -194,8 +359,11 @@ put_node:
 }
 static void __exit mz_info_exit(void)
 {
+	if (unitinfo_entry)
+		remove_proc_entry("unitinfo", NULL);
 	proc_remove(info_dir);
 }
 module_init(mz_info_init);
 module_exit(mz_info_exit);
+MODULE_DESCRIPTION("Meizu device info and SMEM unitinfo driver");
 MODULE_LICENSE("GPL");

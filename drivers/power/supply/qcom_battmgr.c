@@ -4,13 +4,16 @@
  * Copyright (c) 2022, Linaro Ltd
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
+#include <linux/atomic.h>
 #include <linux/auxiliary_bus.h>
+#include <linux/devm-helpers.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/nvmem-consumer.h>
 #include <linux/of_device.h>
 #include <linux/power_supply.h>
 #include <linux/property.h>
+#include <linux/soc/qcom/battery_charger.h>
 #include <linux/soc/qcom/pdr.h>
 #include <linux/soc/qcom/pmic_glink.h>
 #include <linux/math.h>
@@ -37,6 +40,7 @@ enum qcom_battmgr_variant {
 #define NOTIF_BAT_STATUS		0x80
 #define NOTIF_BAT_INFO			0x81
 #define NOTIF_BAT_CHARGING_STATE	0x83
+#define NOTIF_HBOOST_VMAX_CLAMP		0x79
 
 #define BATTMGR_BAT_INFO		0x9
 
@@ -333,6 +337,8 @@ struct qcom_battmgr {
 	struct qcom_battmgr_wireless wireless;
 
 	struct work_struct enable_work;
+	struct work_struct hboost_work;
+	atomic_t hboost_vmax_mv;
 
 	/*
 	 * @lock is used to prevent concurrent power supply requests to the
@@ -925,7 +931,7 @@ static const enum power_supply_property sm8550_bat_props[] = {
 };
 
 static const struct power_supply_desc sm8550_bat_psy_desc = {
-	.name = "qcom-battmgr-bat",
+	.name = "battery",
 	.type = POWER_SUPPLY_TYPE_BATTERY,
 	.properties = sm8550_bat_props,
 	.num_properties = ARRAY_SIZE(sm8550_bat_props),
@@ -1079,7 +1085,7 @@ static const enum power_supply_property sm8350_usb_props[] = {
 };
 
 static const struct power_supply_desc sm8350_usb_psy_desc = {
-	.name = "qcom-battmgr-usb",
+	.name = "usb",
 	.type = POWER_SUPPLY_TYPE_USB,
 	.properties = sm8350_usb_props,
 	.num_properties = ARRAY_SIZE(sm8350_usb_props),
@@ -1184,12 +1190,34 @@ static const enum power_supply_property sm8350_wls_props[] = {
 };
 
 static const struct power_supply_desc sm8350_wls_psy_desc = {
-	.name = "qcom-battmgr-wls",
+	.name = "wireless",
 	.type = POWER_SUPPLY_TYPE_WIRELESS,
 	.properties = sm8350_wls_props,
 	.num_properties = ARRAY_SIZE(sm8350_wls_props),
 	.get_property = qcom_battmgr_wls_get_property,
 };
+
+static BLOCKING_NOTIFIER_HEAD(hboost_notifier);
+
+int register_hboost_event_notifier(struct notifier_block *nb)
+{
+	return blocking_notifier_chain_register(&hboost_notifier, nb);
+}
+EXPORT_SYMBOL(register_hboost_event_notifier);
+
+int unregister_hboost_event_notifier(struct notifier_block *nb)
+{
+	return blocking_notifier_chain_unregister(&hboost_notifier, nb);
+}
+EXPORT_SYMBOL(unregister_hboost_event_notifier);
+
+static void qcom_battmgr_hboost_worker(struct work_struct *work)
+{
+	struct qcom_battmgr *battmgr = container_of(work, struct qcom_battmgr, hboost_work);
+	u32 vmax_mv = atomic_read(&battmgr->hboost_vmax_mv);
+
+	blocking_notifier_call_chain(&hboost_notifier, VMAX_CLAMP, &vmax_mv);
+}
 
 static void qcom_battmgr_notification(struct qcom_battmgr *battmgr,
 				      const struct qcom_battmgr_message *msg,
@@ -1204,6 +1232,12 @@ static void qcom_battmgr_notification(struct qcom_battmgr *battmgr,
 	}
 
 	notification = le32_to_cpu(msg->notification);
+	if ((notification & 0xffff) == NOTIF_HBOOST_VMAX_CLAMP) {
+		atomic_set(&battmgr->hboost_vmax_mv, (notification >> 16) & 0xffff);
+		schedule_work(&battmgr->hboost_work);
+		return;
+	}
+
 	notification &= 0xff;
 	switch (notification) {
 	case NOTIF_BAT_INFO:
@@ -1651,6 +1685,9 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 	psy_cfg_supply.num_supplicants = 1;
 
 	INIT_WORK(&battmgr->enable_work, qcom_battmgr_enable_worker);
+	ret = devm_work_autocancel(dev, &battmgr->hboost_work, qcom_battmgr_hboost_worker);
+	if (ret)
+		return ret;
 	mutex_init(&battmgr->lock);
 	init_completion(&battmgr->ack);
 
