@@ -2191,23 +2191,47 @@ static int dwc3_get_num_ports(struct dwc3 *dwc)
 	return 0;
 }
 
+#define DWC3_VBUS_DRAW_RETRY_MS		500
+#define DWC3_VBUS_DRAW_MAX_RETRIES	60
+
 static void dwc3_vbus_draw_work(struct work_struct *work)
 {
-	struct dwc3 *dwc = container_of(work, struct dwc3, vbus_draw_work);
+	struct dwc3 *dwc = container_of(to_delayed_work(work),
+					struct dwc3, vbus_draw_work);
 	union power_supply_propval val = {0};
+	unsigned int mA = READ_ONCE(dwc->current_limit);
 	int ret;
 
-	val.intval = 1000 * (dwc->current_limit);
-	ret = power_supply_set_property(dwc->usb_psy, POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT, &val);
+	if (!dwc->usb_psy && dwc->usb_psy_name)
+		dwc->usb_psy = power_supply_get_by_name(dwc->usb_psy_name);
 
+	if (!dwc->usb_psy) {
+		if (dwc->vbus_draw_retries < DWC3_VBUS_DRAW_MAX_RETRIES) {
+			dwc->vbus_draw_retries++;
+			schedule_delayed_work(&dwc->vbus_draw_work,
+					      msecs_to_jiffies(DWC3_VBUS_DRAW_RETRY_MS));
+		}
+		return;
+	}
+
+	val.intval = 1000 * mA;
+	ret = power_supply_set_property(dwc->usb_psy, POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT, &val);
+	if ((ret == -EAGAIN || ret == -ENODATA) &&
+	    dwc->vbus_draw_retries < DWC3_VBUS_DRAW_MAX_RETRIES) {
+		dwc->vbus_draw_retries++;
+		schedule_delayed_work(&dwc->vbus_draw_work,
+				      msecs_to_jiffies(DWC3_VBUS_DRAW_RETRY_MS));
+		return;
+	}
+
+	dwc->vbus_draw_retries = 0;
 	if (ret < 0)
-		dev_dbg(dwc->dev, "Error (%d) setting vbus draw (%d mA)\n",
-			ret, dwc->current_limit);
+		dev_dbg(dwc->dev, "Error (%d) setting vbus draw (%u mA)\n",
+			ret, mA);
 }
 
 static struct power_supply *dwc3_get_usb_power_supply(struct dwc3 *dwc)
 {
-	struct power_supply *usb_psy;
 	const char *usb_psy_name;
 	int ret;
 
@@ -2215,12 +2239,15 @@ static struct power_supply *dwc3_get_usb_power_supply(struct dwc3 *dwc)
 	if (ret < 0)
 		return NULL;
 
-	usb_psy = power_supply_get_by_name(usb_psy_name);
-	if (!usb_psy)
-		return ERR_PTR(-EPROBE_DEFER);
+	dwc->usb_psy_name = usb_psy_name;
+	INIT_DELAYED_WORK(&dwc->vbus_draw_work, dwc3_vbus_draw_work);
 
-	INIT_WORK(&dwc->vbus_draw_work, dwc3_vbus_draw_work);
-	return usb_psy;
+	/*
+	 * Do not defer dwc3 probe if the USB power_supply is provided by a
+	 * loadable module (e.g. qcom_battmgr) so early USB gadget/ADB stays up;
+	 * dwc3_vbus_draw_work() resolves it lazily once available.
+	 */
+	return power_supply_get_by_name(usb_psy_name);
 }
 
 int dwc3_core_probe(const struct dwc3_probe_data *data)
@@ -2388,8 +2415,12 @@ err_disable_clks:
 err_assert_reset:
 	reset_control_assert(dwc->reset);
 err_put_psy:
-	if (dwc->usb_psy)
+	if (dwc->usb_psy_name)
+		cancel_delayed_work_sync(&dwc->vbus_draw_work);
+	if (dwc->usb_psy) {
 		power_supply_put(dwc->usb_psy);
+		dwc->usb_psy = NULL;
+	}
 
 	return ret;
 }
@@ -2443,9 +2474,11 @@ void dwc3_core_remove(struct dwc3 *dwc)
 
 	dwc3_free_event_buffers(dwc);
 
+	if (dwc->usb_psy_name)
+		cancel_delayed_work_sync(&dwc->vbus_draw_work);
 	if (dwc->usb_psy) {
-		cancel_work_sync(&dwc->vbus_draw_work);
 		power_supply_put(dwc->usb_psy);
+		dwc->usb_psy = NULL;
 	}
 }
 EXPORT_SYMBOL_GPL(dwc3_core_remove);

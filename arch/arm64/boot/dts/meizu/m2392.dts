@@ -18730,6 +18730,7 @@
 				dr_mode = "otg";
 				maximum-speed = "super-speed-plus";
 				usb-role-switch;
+				usb-psy-name = "usb";
 			};
 
 			qcom,usbbam@a704000 {

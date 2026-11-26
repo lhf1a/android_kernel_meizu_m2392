@@ -1259,9 +1259,11 @@ struct dwc3 {
 	struct usb_role_switch	*role_sw;
 	enum usb_dr_mode	role_switch_default_mode;
 
+	const char		*usb_psy_name;
 	struct power_supply	*usb_psy;
-	struct work_struct	vbus_draw_work;
+	struct delayed_work	vbus_draw_work;
 	unsigned int		current_limit;
+	unsigned int		vbus_draw_retries;
 
 	u32			fladj;
 	u32			ref_clk_per;

@@ -3153,11 +3153,12 @@ static int dwc3_gadget_vbus_draw(struct usb_gadget *g, unsigned int mA)
 	if (dwc->usb2_phy)
 		return usb_phy_set_power(dwc->usb2_phy, mA);
 
-	if (!dwc->usb_psy)
+	if (!dwc->usb_psy && !dwc->usb_psy_name)
 		return -EOPNOTSUPP;
 
-	dwc->current_limit = mA;
-	schedule_work(&dwc->vbus_draw_work);
+	WRITE_ONCE(dwc->current_limit, mA);
+	dwc->vbus_draw_retries = 0;
+	mod_delayed_work(system_wq, &dwc->vbus_draw_work, 0);
 
 	return 0;
 }
