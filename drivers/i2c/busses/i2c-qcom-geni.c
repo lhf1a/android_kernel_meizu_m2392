@@ -829,8 +829,13 @@ static int geni_i2c_probe(struct platform_device *pdev)
 	ret = device_property_read_u32(dev, legacy ? "qcom,clk-freq-out" : "clock-frequency",
 				       &gi2c->clk_freq_out);
 	if (ret) {
-		dev_info(dev, "Bus frequency not specified, default to 100kHz.\n");
-		gi2c->clk_freq_out = I2C_MAX_STANDARD_MODE_FREQ;
+		if (legacy) {
+			dev_info(dev, "Bus frequency not specified, default to 400kHz.\n");
+			gi2c->clk_freq_out = I2C_MAX_FAST_MODE_FREQ;
+		} else {
+			dev_info(dev, "Bus frequency not specified, default to 100kHz.\n");
+			gi2c->clk_freq_out = I2C_MAX_STANDARD_MODE_FREQ;
+		}
 	}
 
 	if (has_acpi_companion(dev))
