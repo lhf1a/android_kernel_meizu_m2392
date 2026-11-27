@@ -10,12 +10,15 @@
 
 #include "arm-smmu.h"
 
+#define KALAMA_PT_POOL_MIN 64
+
 struct kalama_pt_pool {
 	u32 vmid;
 	mempool_t pages;
 	spinlock_t lock;
 	struct list_head retired;
 	struct work_struct release;
+	struct work_struct refill;
 };
 
 static void *kalama_pt_new(gfp_t gfp, void *arg)
@@ -81,6 +84,19 @@ static void kalama_pt_retire(void *entry, void *arg)
 	schedule_work(&pool->release);
 }
 
+static void kalama_pt_refill(struct work_struct *work)
+{
+	struct kalama_pt_pool *pool = container_of(work, struct kalama_pt_pool, refill);
+
+	while (!mempool_is_saturated(&pool->pages)) {
+		void *page = kalama_pt_new(GFP_KERNEL, pool);
+
+		if (!page)
+			break;
+		mempool_free(page, &pool->pages);
+	}
+}
+
 static void *kalama_pt_alloc(void *cookie, size_t size, gfp_t gfp)
 {
 	struct arm_smmu_domain *d = cookie;
@@ -89,8 +105,11 @@ static void *kalama_pt_alloc(void *cookie, size_t size, gfp_t gfp)
 	if (size > PAGE_SIZE)
 		return NULL;
 	page = kalama_pt_new(gfp, d->secure_pt);
-	if (!page)
+	if (!page) {
 		page = mempool_alloc_preallocated(&d->secure_pt->pages);
+		if (!mempool_is_saturated(&d->secure_pt->pages))
+			schedule_work(&d->secure_pt->refill);
+	}
 	return page ? page_address(page) : NULL;
 }
 
@@ -124,8 +143,14 @@ int kalama_pt_init(struct arm_smmu_domain *d, struct device *dev, struct io_pgta
 		spin_lock_init(&pool->lock);
 		INIT_LIST_HEAD(&pool->retired);
 		INIT_WORK(&pool->release, kalama_pt_reclaim);
-		/* A splitting unmap may need a table in atomic context. */
-		ret = mempool_init(&pool->pages, 4, kalama_pt_new, kalama_pt_retire, pool);
+		INIT_WORK(&pool->refill, kalama_pt_refill);
+		/*
+		 * iommu_dma_map_sg() and splitting unmaps allocate page tables
+		 * with GFP_ATOMIC, where qcom_scm_assign_mem() cannot sleep.
+		 * Keep a preallocated reserve and replenish asynchronously.
+		 */
+		ret = mempool_init(&pool->pages, KALAMA_PT_POOL_MIN,
+				   kalama_pt_new, kalama_pt_retire, pool);
 		if (ret) {
 			flush_work(&pool->release);
 			kfree(pool);
@@ -154,6 +179,7 @@ void kalama_pt_destroy(struct arm_smmu_domain *d)
 
 	if (!pool)
 		return;
+	cancel_work_sync(&pool->refill);
 	mempool_exit(&pool->pages);
 	flush_work(&pool->release);
 	kfree(pool);
