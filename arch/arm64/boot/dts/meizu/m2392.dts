@@ -12241,7 +12241,7 @@
 				compatible = "qcom,gpu-pwrlevel-bins";
 
 				qcom,gpu-pwrlevels-0 {
-					qcom,initial-pwrlevel = <0x09>;
+					qcom,initial-pwrlevel = <0x08>;
 					qcom,sku-codes = <0x03 0x06 0x300f1 0x300f3 0x500f1 0x500f3 0x700f1 0x700f2 0x700fe 0x700ff>;
 					#size-cells = <0x00>;
 					#address-cells = <0x01>;
@@ -12347,7 +12347,7 @@
 				};
 
 				qcom,gpu-pwrlevels-1 {
-					qcom,initial-pwrlevel = <0x08>;
+					qcom,initial-pwrlevel = <0x07>;
 					qcom,sku-codes = <0x00>;
 					#size-cells = <0x00>;
 					#address-cells = <0x01>;

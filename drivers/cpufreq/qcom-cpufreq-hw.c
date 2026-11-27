@@ -620,6 +620,7 @@ static struct cpufreq_driver cpufreq_qcom_hw_driver = {
 	.fast_switch    = qcom_cpufreq_hw_fast_switch,
 	.name		= "qcom-cpufreq-hw",
 	.ready		= qcom_cpufreq_ready,
+	.boost_enabled	= true,
 	.set_boost	= cpufreq_boost_set_sw,
 };
 
