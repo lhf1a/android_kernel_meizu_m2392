@@ -666,8 +666,11 @@ static int kalama_smmu_init_context(struct arm_smmu_domain *domain,
 			value = actlr;
 		}
 	}
-	if (found)
+	if (found) {
+		domain->smmu->cbs[domain->cfg.cbndx].actlr = value;
+		domain->smmu->cbs[domain->cfg.cbndx].has_actlr = true;
 		arm_smmu_cb_write(domain->smmu, domain->cfg.cbndx, ARM_SMMU_CB_ACTLR, value);
+	}
 	return 0;
 }
 
@@ -719,6 +722,7 @@ static const struct arm_smmu_impl kalama_smmu_impl = {
 	.init_context = kalama_smmu_init_context,
 	.cfg_probe = kalama_smmu_cfg_probe,
 	.reset = kalama_smmu_reset,
+	.tlb_sync = qcom_smmu_tlb_sync,
 };
 
 static void kalama_adreno_write_sctlr(struct arm_smmu_device *smmu, int idx, u32 reg)
@@ -735,6 +739,7 @@ static const struct arm_smmu_impl kalama_adreno_impl = {
 	.cfg_probe = kalama_smmu_cfg_probe,
 	.reset = kalama_smmu_reset,
 	.write_sctlr = kalama_adreno_write_sctlr,
+	.tlb_sync = qcom_smmu_tlb_sync,
 	.context_fault_needs_threaded_irq = true,
 };
 

@@ -370,6 +370,8 @@ struct arm_smmu_cfg {
 
 struct arm_smmu_cb {
 	bool firmware_owned;
+	bool has_actlr;
+	u32 actlr;
 	u64				ttbr[2];
 	u32				tcr[2];
 	u32				mair[2];

@@ -666,6 +666,9 @@ void arm_smmu_write_context_bank(struct arm_smmu_device *smmu, int idx)
 		arm_smmu_cb_write(smmu, idx, ARM_SMMU_CB_S1_MAIR1, cb->mair[1]);
 	}
 
+	if (cb->has_actlr)
+		arm_smmu_cb_write(smmu, idx, ARM_SMMU_CB_ACTLR, cb->actlr);
+
 	/* SCTLR */
 	reg = ARM_SMMU_SCTLR_CFIE | ARM_SMMU_SCTLR_CFRE | ARM_SMMU_SCTLR_AFE |
 	      ARM_SMMU_SCTLR_TRE | ARM_SMMU_SCTLR_M;
