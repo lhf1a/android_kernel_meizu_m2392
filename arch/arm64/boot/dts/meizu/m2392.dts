@@ -18813,6 +18813,8 @@
 
 			dwc3@a600000 {
 				compatible = "meizu,m2392-dwc3", "meizu,m2391-dwc3", "snps,dwc3";
+				/* The audio DSP uses xHCI interrupter 2 for USB playback. */
+				num-hc-interrupters = /bits/ 16 <3>;
 				reg = <0xa600000 0xd93c>;
 				iommus = <0x3f 0x40 0x00>;
 				qcom,iommu-dma = "atomic";
