@@ -982,6 +982,11 @@ static void thermal_release(struct device *dev)
 
 static struct class *thermal_class;
 
+struct class *thermal_get_class(void)
+{
+	return thermal_class;
+}
+
 static inline
 void print_bind_err_msg(struct thermal_zone_device *tz,
 			const struct thermal_trip_desc *td,

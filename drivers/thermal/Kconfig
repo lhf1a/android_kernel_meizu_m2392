@@ -517,4 +517,11 @@ config LOONGSON2_THERMAL
 	  is higher than the high temperature threshold or lower than the low
 	  temperature threshold, the interrupt will occur.
 
+config MI_THERMAL_INTERFACE
+	bool "Xiaomi thermal_message sysfs bridge interface"
+	depends on THERMAL
+	help
+	  Expose /sys/class/thermal/thermal_message/board_sensor_temp bridged
+	  to the platform skin thermal zone (skin-msm-therm) for HyperOS.
+
 endif
