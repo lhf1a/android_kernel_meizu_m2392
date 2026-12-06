@@ -1065,6 +1065,21 @@ static int qcom_slim_calc_coef(struct slim_stream_runtime *rt, int *exp)
 	return coef;
 }
 
+static u8 qcom_slim_ngd_prot(enum slim_transport_protocol prot)
+{
+	/*
+	 * Qualcomm's ADSP SLIMbus Manager (SLIM_USR_MC_DEF_ACT_CHAN) uses
+	 * QTI's downstream protocol numbering where 1 is SLIM_PROTO_AUTO_ISO,
+	 * 2 is SLIM_PROTO_PUSH, 3 is SLIM_PROTO_PULL, etc. Upstream Linux
+	 * omitted SLIM_PROTO_AUTO_ISO, shifting PUSH/PULL down by 1 and
+	 * breaking non-ISO streams such as 44.1/88.2 kHz A2DP offload.
+	 */
+	if (prot == SLIM_PROTO_ISO)
+		return 0;
+
+	return prot + 1;
+}
+
 static int qcom_slim_ngd_enable_stream(struct slim_stream_runtime *rt)
 {
 	struct slim_device *sdev = rt->dev;
@@ -1111,14 +1126,18 @@ static int qcom_slim_ngd_enable_stream(struct slim_stream_runtime *rt)
 				wbuf[txn.msg->num_bytes] |= BIT(5);
 
 			txn.msg->num_bytes++;
-			wbuf[txn.msg->num_bytes++] = exp << 4 | rt->prot;
+			wbuf[txn.msg->num_bytes++] = exp << 4 |
+						     qcom_slim_ngd_prot(rt->prot);
 
-			if (rt->prot == SLIM_PROTO_ISO)
-				wbuf[txn.msg->num_bytes++] =
-						port->ch.prrate |
-						SLIM_CHANNEL_CONTENT_FL;
-			else
-				wbuf[txn.msg->num_bytes++] =  port->ch.prrate;
+			/*
+			 * Match QTI/Flyme 12.5.1 slimbus: all exact natural
+			 * rates in slim_presence_rate_table (including 44.1
+			 * and 88.2 kHz PUSH/PULL streams) carry the frequency-
+			 * locked bit (SLIM_CHANNEL_CONTENT_FL).
+			 */
+			wbuf[txn.msg->num_bytes++] =
+					port->ch.prrate |
+					SLIM_CHANNEL_CONTENT_FL;
 
 			/* Filled once the reply context has been registered. */
 			wbuf[txn.msg->num_bytes++] = 0;
