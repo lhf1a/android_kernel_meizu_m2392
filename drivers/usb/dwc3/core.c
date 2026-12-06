@@ -2209,8 +2209,8 @@ static void dwc3_vbus_draw_work(struct work_struct *work)
 	if (!dwc->usb_psy) {
 		if (dwc->vbus_draw_retries < DWC3_VBUS_DRAW_MAX_RETRIES) {
 			dwc->vbus_draw_retries++;
-			schedule_delayed_work(&dwc->vbus_draw_work,
-					      msecs_to_jiffies(DWC3_VBUS_DRAW_RETRY_MS));
+			queue_delayed_work(system_freezable_wq, &dwc->vbus_draw_work,
+					   msecs_to_jiffies(DWC3_VBUS_DRAW_RETRY_MS));
 		}
 		return;
 	}
@@ -2220,8 +2220,8 @@ static void dwc3_vbus_draw_work(struct work_struct *work)
 	if ((ret == -EAGAIN || ret == -ENODATA) &&
 	    dwc->vbus_draw_retries < DWC3_VBUS_DRAW_MAX_RETRIES) {
 		dwc->vbus_draw_retries++;
-		schedule_delayed_work(&dwc->vbus_draw_work,
-				      msecs_to_jiffies(DWC3_VBUS_DRAW_RETRY_MS));
+		queue_delayed_work(system_freezable_wq, &dwc->vbus_draw_work,
+				   msecs_to_jiffies(DWC3_VBUS_DRAW_RETRY_MS));
 		return;
 	}
 

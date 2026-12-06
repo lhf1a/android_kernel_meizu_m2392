@@ -2599,7 +2599,7 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
 	psy_cfg_supply.num_supplicants = 1;
 
 	battmgr->wq = alloc_ordered_workqueue("qcom-battmgr",
-					      WQ_UNBOUND | WQ_MEM_RECLAIM);
+					      WQ_UNBOUND | WQ_MEM_RECLAIM | WQ_FREEZABLE);
 	if (!battmgr->wq)
 		return -ENOMEM;
 

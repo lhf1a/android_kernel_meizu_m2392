@@ -3158,7 +3158,7 @@ static int dwc3_gadget_vbus_draw(struct usb_gadget *g, unsigned int mA)
 
 	WRITE_ONCE(dwc->current_limit, mA);
 	dwc->vbus_draw_retries = 0;
-	mod_delayed_work(system_wq, &dwc->vbus_draw_work, 0);
+	mod_delayed_work(system_freezable_wq, &dwc->vbus_draw_work, 0);
 
 	return 0;
 }
