@@ -190,3 +190,6 @@ sphinx_*/
 
 # Nested KernelSU / BakaSU repository
 /KernelSU/
+
+# Nested Millet sub-repository
+/Millet
