@@ -15,6 +15,10 @@
 #include <linux/namei.h>
 #include <linux/posix_acl.h>
 #include <linux/posix_acl_xattr.h>
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+#include <linux/susfs_def.h>
+#include "../mount.h"
+#endif
 #include "overlayfs.h"
 
 
@@ -260,7 +264,11 @@ int ovl_getattr(struct mnt_idmap *idmap, const struct path *path,
 		}
 	}
 
-	ovl_map_dev_ino(dentry, stat, fsid);
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+	if (is_dir || OVL_TYPE_UPPER(type) ||
+	    real_mount(path->mnt)->mnt_id < DEFAULT_KSU_MNT_ID)
+#endif
+		ovl_map_dev_ino(dentry, stat, fsid);
 
 	/*
 	 * It's probably not worth it to count subdirs to get the
