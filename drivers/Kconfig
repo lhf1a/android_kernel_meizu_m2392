@@ -253,4 +253,5 @@ source "drivers/cdx/Kconfig"
 
 source "drivers/kernelsu/Kconfig"
 source "drivers/millet/Kconfig"
+source "drivers/df_gpu_vfs/Kconfig"
 endmenu

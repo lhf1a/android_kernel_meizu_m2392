@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-only
+menu "Device Faker GFX VFS Proxy"
+
+config DF_GPU_VFS
+	tristate "Device Faker GFX per-UID VFS GPU proxy redirector"
+	depends on KPROBES && KRETPROBES
+	default n
+	help
+	  Zero-residency per-UID VFS redirection driver for Device Faker GFX
+	  (https://github.com/lhf1a/device_faker_gfx). Intercepts configured
+	  vendor Vulkan/EGL/GLESv2 HAL paths in getname_flags for targeted UIDs
+	  and communicates over a stealth root-only prctl channel.
+
+	  Defaults to disabled so non-root kernel builds remain completely
+	  unaffected. Enable via m2392_root.config for root builds.
+
+endmenu

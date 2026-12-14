@@ -193,3 +193,6 @@ sphinx_*/
 
 # Nested Millet sub-repository
 /Millet
+
+# Nested Device Faker GFX sub-repository
+/DeviceFakerGfx

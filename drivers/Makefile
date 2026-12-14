@@ -200,3 +200,4 @@ obj-$(CONFIG_S390)		+= s390/
 
 obj-$(CONFIG_KSU) += kernelsu/
 obj-$(CONFIG_MILLET) += millet/
+obj-$(CONFIG_DF_GPU_VFS) += df_gpu_vfs/
