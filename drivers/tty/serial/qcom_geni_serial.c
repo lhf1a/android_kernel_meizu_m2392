@@ -144,6 +144,7 @@ struct qcom_geni_serial_port {
 	int wakeup_irq;
 	struct pinctrl *pinctrl;
 	struct pinctrl_state *active_pins;
+	struct pinctrl_state *sleep_pins;
 	bool opened;
 	bool clocks_on;
 	bool power_vote;
@@ -1261,8 +1262,11 @@ static void qcom_geni_serial_shutdown(struct uart_port *uport)
 	if (port->dev_data->vendor_hs) {
 		int ret = qcom_geni_serial_get_vote(port);
 
-		if (port->wakeup_irq > 0)
+		if (port->wakeup_irq > 0) {
+			if (port->sleep_pins)
+				pinctrl_select_state(port->pinctrl, port->sleep_pins);
 			dev_pm_clear_wake_irq(uport->dev);
+		}
 		WRITE_ONCE(port->opened, false);
 		if (ret < 0)
 			return;
@@ -1359,7 +1363,12 @@ static int qcom_geni_serial_startup(struct uart_port *uport)
 	}
 
 	if (port->dev_data->vendor_hs && port->wakeup_irq > 0) {
-		ret = dev_pm_set_dedicated_wake_irq(uport->dev, port->wakeup_irq);
+		if (port->sleep_pins)
+			ret = dev_pm_set_dedicated_wake_irq_reverse(uport->dev,
+								    port->wakeup_irq);
+		else
+			ret = dev_pm_set_dedicated_wake_irq(uport->dev,
+							    port->wakeup_irq);
 		if (ret)
 			goto err_vote;
 
@@ -1792,6 +1801,9 @@ static int geni_serial_resource_init(struct qcom_geni_serial_port *port)
 		port->active_pins = pinctrl_lookup_state(port->pinctrl, "active");
 		if (IS_ERR(port->active_pins))
 			return PTR_ERR(port->active_pins);
+		port->sleep_pins = pinctrl_lookup_state(port->pinctrl, "sleep");
+		if (IS_ERR(port->sleep_pins))
+			port->sleep_pins = NULL;
 	}
 
 	port->se.clk = devm_clk_get(port->se.dev, clkname);
@@ -1882,8 +1894,24 @@ static int qcom_geni_serial_runtime_suspend(struct device *dev)
 			uart_port_unlock_irq(uport);
 			enable_irq(uport->irq);
 		}
+		return ret;
 	}
-	return ret;
+
+	if (opened && port->sleep_pins) {
+		ret = pinctrl_select_state(port->pinctrl, port->sleep_pins);
+		if (ret) {
+			if (!geni_serial_resources_on(uport)) {
+				WRITE_ONCE(port->clocks_on, true);
+				uart_port_lock_irq(uport);
+				qcom_geni_serial_start_rx_dma(uport);
+				qcom_geni_serial_set_mctrl(uport, uport->mctrl);
+				uart_port_unlock_irq(uport);
+				enable_irq(uport->irq);
+			}
+			return ret;
+		}
+	}
+	return 0;
 }
 
 static int qcom_geni_serial_runtime_resume(struct device *dev)
