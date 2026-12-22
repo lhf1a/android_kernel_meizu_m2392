@@ -1875,7 +1875,12 @@ static int qcom_geni_serial_runtime_suspend(struct device *dev)
 			return -EBUSY;
 		}
 		qcom_geni_serial_stop_rx_dma(uport);
-		qcom_geni_serial_set_mctrl(uport, uport->mctrl);
+		if (port->wakeup_irq > 0 && (uport->mctrl & TIOCM_RTS))
+			/* Keep RFR asserted (ready/low) so the BT chip can send its wake byte. */
+			writel(UART_MANUAL_RFR_EN | UART_RFR_READY,
+			       uport->membase + SE_UART_MANUAL_RFR);
+		else
+			qcom_geni_serial_set_mctrl(uport, uport->mctrl);
 		port->wait_wake_byte = !!port->wake_byte;
 		WRITE_ONCE(port->clocks_on, false);
 		uart_port_unlock_irq(uport);
@@ -1891,6 +1896,7 @@ static int qcom_geni_serial_runtime_suspend(struct device *dev)
 		if (opened) {
 			uart_port_lock_irq(uport);
 			qcom_geni_serial_start_rx_dma(uport);
+			qcom_geni_serial_set_mctrl(uport, uport->mctrl);
 			uart_port_unlock_irq(uport);
 			enable_irq(uport->irq);
 		}
