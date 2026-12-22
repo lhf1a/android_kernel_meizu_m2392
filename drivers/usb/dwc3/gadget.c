@@ -54,6 +54,12 @@ static void dwc3_gadget_relax(void)
 	spin_unlock_irqrestore(&dwc3_gadget_ws_lock, flags);
 }
 
+void dwc3_gadget_force_relax(void)
+{
+	dwc3_gadget_relax();
+}
+EXPORT_SYMBOL_GPL(dwc3_gadget_force_relax);
+
 /**
  * dwc3_gadget_set_test_mode - enables usb2 test modes
  * @dwc: pointer to our context structure
@@ -2727,6 +2733,7 @@ static int dwc3_gadget_soft_disconnect(struct dwc3 *dwc)
 	spin_lock_irqsave(&dwc->lock, flags);
 	if (!dwc->pullups_connected) {
 		spin_unlock_irqrestore(&dwc->lock, flags);
+		dwc3_gadget_relax();
 		return 0;
 	}
 
@@ -2829,8 +2836,10 @@ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
 	 */
 	if (!is_on) {
 		pm_runtime_barrier(dwc->dev);
-		if (pm_runtime_suspended(dwc->dev))
+		if (pm_runtime_suspended(dwc->dev)) {
+			dwc3_gadget_relax();
 			return 0;
+		}
 	}
 
 	/*
@@ -2847,6 +2856,8 @@ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
 	}
 
 	if (dwc->pullups_connected == is_on) {
+		if (!is_on)
+			dwc3_gadget_relax();
 		pm_runtime_put(dwc->dev);
 		return 0;
 	}
@@ -4339,7 +4350,8 @@ static void dwc3_gadget_conndone_interrupt(struct dwc3 *dwc)
 		return;
 	}
 
-	dwc3_gadget_stay_awake();
+	if (dwc->connected && dwc->softconnect)
+		dwc3_gadget_stay_awake();
 
 	/*
 	 * Configure PHY via GUSB3PIPECTLn if required.
@@ -4353,7 +4365,8 @@ static void dwc3_gadget_conndone_interrupt(struct dwc3 *dwc)
 static void dwc3_gadget_wakeup_interrupt(struct dwc3 *dwc, unsigned int evtinfo)
 {
 	dwc->suspended = false;
-	dwc3_gadget_stay_awake();
+	if (dwc->connected && dwc->softconnect)
+		dwc3_gadget_stay_awake();
 
 	/*
 	 * TODO take core out of low power mode when that's
@@ -4455,7 +4468,8 @@ static void dwc3_gadget_linksts_change_interrupt(struct dwc3 *dwc,
 			dwc3_gadget_enable_linksts_evts(dwc, false);
 			dwc3_resume_gadget(dwc);
 			dwc->suspended = false;
-			dwc3_gadget_stay_awake();
+			if (dwc->connected && dwc->softconnect)
+				dwc3_gadget_stay_awake();
 		}
 		break;
 	case DWC3_LINK_STATE_U1:
@@ -4469,9 +4483,13 @@ static void dwc3_gadget_linksts_change_interrupt(struct dwc3 *dwc,
 		dwc3_suspend_gadget(dwc);
 		dwc3_gadget_relax();
 		break;
+	case DWC3_LINK_STATE_SS_DIS:
+		dwc3_gadget_relax();
+		break;
 	case DWC3_LINK_STATE_RESUME:
 		dwc3_resume_gadget(dwc);
-		dwc3_gadget_stay_awake();
+		if (dwc->connected && dwc->softconnect)
+			dwc3_gadget_stay_awake();
 		break;
 	default:
 		/* do nothing */

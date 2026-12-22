@@ -108,7 +108,10 @@ enum qcom_battmgr_variant {
 #define WLS_BOOST_EN			6
 
 #define BATTMGR_CHG_CTRL_LIMIT_EN	0x48
+#define BATTMGR_OEM_PARAM_REQ		0x1000
 #define BATTMGR_OEM_EVENT_UNSOL		0x1001
+#define BATTMGR_OEM_PARAM_GET_REV_STATE	6
+#define BATTMGR_OEM_EVENT_WLS_REV	0
 #define CHARGE_CTRL_START_THR_MIN	50
 #define CHARGE_CTRL_START_THR_MAX	95
 #define CHARGE_CTRL_END_THR_MIN		55
@@ -170,6 +173,15 @@ struct qcom_battmgr_charge_ctrl_request {
 	__le32 enable;
 	__le32 target_soc;
 	__le32 delta_soc;
+};
+
+struct qcom_battmgr_oem_param_request {
+	struct pmic_glink_hdr hdr;
+	__le32 cmd;
+	__le32 reserved;
+	__le32 sub_id;
+	__le32 param;
+	__le32 value;
 };
 
 struct qcom_battmgr_message {
@@ -259,6 +271,21 @@ struct qcom_battmgr_message {
 		} status;
 		__le32 time;
 		__le32 notification;
+		struct {
+			__le32 field0;
+			__le32 value;
+			__le32 field2;
+			__le32 field3;
+			__le32 field4;
+		} oem_param;
+		struct {
+			__le32 event_type;
+			u8 status;
+			u8 sub[3];
+			u8 data[4];
+			u8 sub_len;
+			u8 pad[3];
+		} oem_unsol;
 	};
 };
 
@@ -333,6 +360,9 @@ struct qcom_battmgr_usb {
 
 struct qcom_battmgr_wireless {
 	bool online;
+	bool reverse_chg_en;
+	u32 reverse_chg_stat;
+	u32 oem_param_val;
 	unsigned int voltage_now;
 	unsigned int voltage_max;
 	int current_now;
@@ -1539,9 +1569,149 @@ static ssize_t tx_adapter_show(struct device *dev,
 }
 static DEVICE_ATTR_RO(tx_adapter);
 
+static int qcom_battmgr_request_oem_param(struct qcom_battmgr *battmgr, u32 param, u32 *val)
+{
+	struct qcom_battmgr_oem_param_request request = {
+		.hdr.owner = cpu_to_le32(PMIC_GLINK_OWNER_BATTMGR),
+		.hdr.type = cpu_to_le32(PMIC_GLINK_REQ_RESP),
+		.hdr.opcode = cpu_to_le32(BATTMGR_OEM_PARAM_REQ),
+		.cmd = cpu_to_le32(0),
+		.reserved = cpu_to_le32(0),
+		.sub_id = cpu_to_le32(0),
+		.param = cpu_to_le32(param),
+		.value = cpu_to_le32(0),
+	};
+	int ret;
+
+	ret = qcom_battmgr_request(battmgr, &request, sizeof(request));
+	if (ret < 0)
+		return ret;
+
+	if (val)
+		*val = battmgr->wireless.oem_param_val;
+	return 0;
+}
+
+static u32 qcom_battmgr_map_reverse_stat(u32 raw)
+{
+	/* Matches stock qti_battery_charger mz_reverse_chg_state_show table. */
+	static const u8 map[6] = { 1, 1, 0, 0, 0, 2 };
+
+	if (raw >= 1 && raw <= ARRAY_SIZE(map))
+		return map[raw - 1];
+	return 0;
+}
+
+static void qcom_battmgr_emit_reverse_uevent(struct qcom_battmgr *battmgr,
+					     int mode, int state)
+{
+	char env_mode[48];
+	char env_state[48];
+	char *envp[3];
+
+	if (!battmgr->wls_psy)
+		return;
+
+	snprintf(env_mode, sizeof(env_mode), "POWER_SUPPLY_REVERSE_CHG_MODE=%d", mode);
+	snprintf(env_state, sizeof(env_state), "POWER_SUPPLY_REVERSE_CHG_STATE=%d", state);
+
+	envp[0] = env_mode;
+	envp[1] = env_state;
+	envp[2] = NULL;
+
+	kobject_uevent_env(&battmgr->wls_psy->dev.kobj, KOBJ_CHANGE, envp);
+}
+
+static ssize_t reverse_chg_enable_show(struct device *dev,
+				       struct device_attribute *attr, char *buf)
+{
+	struct qcom_battmgr *battmgr = power_supply_get_drvdata(dev_get_drvdata(dev));
+	bool en;
+
+	mutex_lock(&battmgr->lock);
+	qcom_battmgr_request_property(battmgr, BATTMGR_WLS_PROPERTY_GET,
+				      WLS_BOOST_EN, 0);
+	en = battmgr->wireless.reverse_chg_en;
+	mutex_unlock(&battmgr->lock);
+
+	return sysfs_emit(buf, "%d\n", en ? 1 : 0);
+}
+
+static ssize_t reverse_chg_enable_store(struct device *dev,
+					struct device_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct qcom_battmgr *battmgr = power_supply_get_drvdata(dev_get_drvdata(dev));
+	bool en;
+	int ret;
+
+	if (kstrtobool(buf, &en))
+		return -EINVAL;
+
+	mutex_lock(&battmgr->lock);
+	ret = qcom_battmgr_request_property(battmgr, BATTMGR_WLS_PROPERTY_SET,
+					    WLS_BOOST_EN, en ? 1 : 0);
+	if (ret >= 0) {
+		battmgr->wireless.reverse_chg_en = en;
+		battmgr->wireless.reverse_chg_stat = en ? 1 : 0;
+	}
+	mutex_unlock(&battmgr->lock);
+
+	if (ret < 0)
+		return ret;
+
+	qcom_battmgr_emit_reverse_uevent(battmgr, en ? 1 : 0, 0);
+	if (battmgr->wls_psy)
+		power_supply_changed(battmgr->wls_psy);
+	if (battmgr->wq && READ_ONCE(battmgr->service_up))
+		queue_delayed_work(battmgr->wq, &battmgr->state_work,
+				   msecs_to_jiffies(300));
+
+	return count;
+}
+static DEVICE_ATTR_RW(reverse_chg_enable);
+
+static ssize_t wireless_boost_en_show(struct device *dev,
+				      struct device_attribute *attr, char *buf)
+{
+	return reverse_chg_enable_show(dev, attr, buf);
+}
+
+static ssize_t wireless_boost_en_store(struct device *dev,
+				       struct device_attribute *attr,
+				       const char *buf, size_t count)
+{
+	return reverse_chg_enable_store(dev, attr, buf, count);
+}
+static DEVICE_ATTR_RW(wireless_boost_en);
+
+static ssize_t reverse_chg_stat_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	struct qcom_battmgr *battmgr = power_supply_get_drvdata(dev_get_drvdata(dev));
+	u32 raw = 0, stat;
+	int ret;
+
+	mutex_lock(&battmgr->lock);
+	ret = qcom_battmgr_request_oem_param(battmgr, BATTMGR_OEM_PARAM_GET_REV_STATE, &raw);
+	if (ret >= 0) {
+		stat = qcom_battmgr_map_reverse_stat(raw);
+		battmgr->wireless.reverse_chg_stat = stat;
+	} else {
+		stat = battmgr->wireless.reverse_chg_stat;
+	}
+	mutex_unlock(&battmgr->lock);
+
+	return sysfs_emit(buf, "%u\n", stat);
+}
+static DEVICE_ATTR_RO(reverse_chg_stat);
+
 static struct attribute *qcom_battmgr_wls_attrs[] = {
 	&dev_attr_signal_strength.attr,
 	&dev_attr_tx_adapter.attr,
+	&dev_attr_reverse_chg_enable.attr,
+	&dev_attr_reverse_chg_stat.attr,
+	&dev_attr_wireless_boost_en.attr,
 	NULL,
 };
 ATTRIBUTE_GROUPS(qcom_battmgr_wls);
@@ -1905,8 +2075,19 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
 	unsigned long flags;
 	unsigned int val;
 
-	if (opcode == BATTMGR_OEM_EVENT_UNSOL)
+	if (opcode == BATTMGR_OEM_EVENT_UNSOL) {
+		if (payload_len >= sizeof(resp->oem_unsol) &&
+		    le32_to_cpu(resp->oem_unsol.event_type) == BATTMGR_OEM_EVENT_WLS_REV) {
+			u32 stat = qcom_battmgr_map_reverse_stat(resp->oem_unsol.status);
+
+			spin_lock_irqsave(&battmgr->resp_lock, flags);
+			battmgr->wireless.reverse_chg_stat = stat;
+			spin_unlock_irqrestore(&battmgr->resp_lock, flags);
+			if (battmgr->wq && READ_ONCE(battmgr->service_up))
+				queue_delayed_work(battmgr->wq, &battmgr->state_work, 0);
+		}
 		return;
+	}
 
 	if (payload_len < sizeof(__le32)) {
 		dev_warn(battmgr->dev, "invalid payload length for %#x: %zd\n",
@@ -2141,10 +2322,21 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
 				qcom_battmgr_clamp_pos_u32(resp->intval.value,
 							   QCOM_BATTMGR_MAX_BUS_UA);
 			break;
+		case WLS_BOOST_EN:
+			battmgr->wireless.reverse_chg_en = !!le32_to_cpu(resp->intval.value);
+			break;
 		default:
 			dev_warn(battmgr->dev, "unknown property %#x\n", property);
 			break;
 		}
+		break;
+	case BATTMGR_OEM_PARAM_REQ:
+		if (payload_len != sizeof(resp->oem_param)) {
+			battmgr->error = -ENODATA;
+			goto out_complete;
+		}
+		battmgr->wireless.oem_param_val = le32_to_cpu(resp->oem_param.value);
+		battmgr->error = 0;
 		break;
 	case BATTMGR_BAT_PROPERTY_SET:
 	case BATTMGR_USB_PROPERTY_SET:

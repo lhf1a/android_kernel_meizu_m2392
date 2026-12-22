@@ -840,6 +840,8 @@ static int kalama_update_core(struct dwc3_qcom *qcom)
 	if (!qcom->dwc3 && device_property_read_bool(qcom->dev, "qcom,select-utmi-as-pipe-clk"))
 		dwc3_qcom_select_pipe_clk(qcom, true);
 	dwc3_qcom_vbus_override_enable(qcom, role == USB_ROLE_DEVICE);
+	if (role == USB_ROLE_NONE)
+		dwc3_gadget_force_relax();
 	if (qcom->dwc3)
 		return 0;
 
