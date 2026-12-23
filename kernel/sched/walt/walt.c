@@ -5048,6 +5048,7 @@ static void android_rvh_wake_up_new_task(void *unused, struct task_struct *new)
 		return;
 	init_new_task_load(new);
 	add_new_task_to_grp(new);
+	m2392_sched_opt_on_new_task(new);
 }
 
 static void walt_cpu_frequency_limits(void *unused, struct cpufreq_policy *policy)
@@ -6115,6 +6116,7 @@ static void walt_init(struct work_struct *work)
 	walt_register_debugfs();
 
 	input_boost_init();
+	m2392_sched_opt_init();
 	core_ctl_init();
 	walt_boost_init();
 	waltgov_register();

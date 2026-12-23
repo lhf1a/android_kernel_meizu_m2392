@@ -64,6 +64,9 @@ static bool sched_boost_active;
 
 static struct delayed_work input_boost_rem;
 static u64 last_input_time;
+#if IS_ENABLED(CONFIG_M2392_SCHED_OPT)
+static atomic_t last_input_touch = ATOMIC_INIT(0);
+#endif
 #define MIN_INPUT_INTERVAL (150 * USEC_PER_MSEC)
 
 static DEFINE_PER_CPU(struct freq_qos_request, qos_req);
@@ -169,6 +172,16 @@ static void do_input_boost(struct work_struct *work)
 		i_sync_info = &per_cpu(sync_info, cpu);
 		i_sync_info->input_boost_min = sysctl_input_boost_freq[cpu];
 	}
+#if IS_ENABLED(CONFIG_M2392_SCHED_OPT)
+	if (sysctl_input_boost_freq[0] > 0 && sysctl_input_boost_freq[3] == 0) {
+		unsigned int gold_freq = m2392_sched_opt_touch_gold_freq();
+
+		if (gold_freq > 0 && cpu_possible(3))
+			per_cpu(sync_info, 3).input_boost_min = gold_freq;
+	}
+	if (atomic_xchg(&last_input_touch, 0))
+		m2392_sched_opt_on_touch();
+#endif
 
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_CEILING_FREE)
 
@@ -223,6 +236,14 @@ static void inputboost_input_event(struct input_handle *handle,
 
 	if (work_pending(&input_boost_work))
 		return;
+
+#if IS_ENABLED(CONFIG_M2392_SCHED_OPT)
+	if (type == EV_ABS ||
+	    (type == EV_KEY && code == BTN_TOUCH) ||
+	    (handle->dev && handle->dev->name &&
+	     strstr(handle->dev->name, "goodix")))
+		atomic_set(&last_input_touch, 1);
+#endif
 
 	queue_work(input_boost_wq, &input_boost_work);
 	last_input_time = ktime_to_us(ktime_get());

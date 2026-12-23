@@ -10,3 +10,4 @@ sched-walt-y := walt.o boost.o sched_avg.o walt_halt.o \
 	walt_cpufreq_cycle_cntr_driver.o walt_gclk_cycle_counter_driver.o walt_cycles.o debugfs.o \
 	pipeline.o smart_freq.o walt_storage_lb.o mvp_locking.o
 sched-walt-$(CONFIG_SCHED_WALT_STATS) += sysctl_walt_stats.o
+sched-walt-$(CONFIG_M2392_SCHED_OPT) += m2392_sched_opt.o

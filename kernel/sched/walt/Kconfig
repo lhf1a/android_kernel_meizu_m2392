@@ -32,4 +32,14 @@ config SCHED_CONSERVATIVE_BOOST_LPM_BIAS
 	  will not enter low power mode for a hysteresis time period,
 	  which can be configured from userspace.
 
+config M2392_SCHED_OPT
+	bool "Meizu 20 INFINITY (SM8550) integrated WALT scheduling optimizations"
+	depends on SCHED_WALT
+	default n
+	help
+	  Integrates SM8550 WALT base migration/ed_boost defaults, touch input
+	  boost coordination, event-driven critical thread affinity + WALT
+	  low_latency/pipeline placement, inherited CPU 7 child thread rescue,
+	  and cold app launch boost directly into sched-walt.
+
 endmenu

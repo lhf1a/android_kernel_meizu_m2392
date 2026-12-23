@@ -271,6 +271,36 @@ void walt_config(void)
 		 */
 		soc_feat_unset(SOC_ENABLE_THERMAL_HALT_LOW_FREQ_BIT);
 
+	} else if (!strcmp(name, "KALAMA")) {
+#if IS_ENABLED(CONFIG_M2392_SCHED_OPT)
+		/*
+		 * Meizu 20 INFINITY (SM8550 / kalama) WALT base defaults:
+		 * Silver(0-2) -> Gold(3-6) -> Prime(7)
+		 */
+		sysctl_sched_capacity_margin_up_pct[0] = 60;
+		sysctl_sched_capacity_margin_up_pct[1] = 95;
+		sysctl_sched_capacity_margin_dn_pct[0] = 40;
+		sysctl_sched_capacity_margin_dn_pct[1] = 85;
+		if (num_sched_clusters >= 3) {
+			sched_capacity_margin_up[ANDROID_CGROUP_OTHER][0] =
+				SCHED_FIXEDPOINT_SCALE * 100 / 60;
+			sched_capacity_margin_up[ANDROID_CGROUP_OTHER][1] =
+				SCHED_FIXEDPOINT_SCALE * 100 / 95;
+			sched_capacity_margin_down[ANDROID_CGROUP_OTHER][0] =
+				SCHED_FIXEDPOINT_SCALE * 100 / 40;
+			sched_capacity_margin_down[ANDROID_CGROUP_OTHER][1] =
+				SCHED_FIXEDPOINT_SCALE * 100 / 85;
+		}
+		sysctl_ed_boost_pct = 10;
+		sysctl_input_boost_freq[0] = 1344000;
+		sysctl_input_boost_freq[3] = 1171200;
+		sysctl_input_boost_ms = 180;
+		if (num_sched_clusters >= 2) {
+			cpumask_andnot(&cpus_for_pipeline,
+				       cpu_possible_mask, &cpu_array[0][0]);
+			cpumask_copy(&pipeline_sync_cpus, &cpus_for_pipeline);
+		}
+#endif
 	}
 }
 

@@ -695,6 +695,75 @@ static void sched_update_updown_migrate_values(bool up)
 }
 
 static DEFINE_MUTEX(sysctl_cgroup_mutex);
+#if IS_ENABLED(CONFIG_M2392_SCHED_OPT)
+static bool m2392_launch_margins_saved;
+static unsigned int m2392_saved_up_pct[MAX_MARGIN_LEVELS];
+static unsigned int m2392_saved_dn_pct[MAX_MARGIN_LEVELS];
+static unsigned int m2392_saved_topapp_up[MAX_CLUSTERS];
+static unsigned int m2392_saved_topapp_dn[MAX_CLUSTERS];
+
+void walt_m2392_apply_launch_margins(bool enable)
+{
+	static const unsigned int launch_up[2] = { 45, 75 };
+	static const unsigned int launch_dn[2] = { 30, 60 };
+	int cap_margin_levels = num_sched_clusters ? num_sched_clusters - 1 : 0;
+	int i;
+
+	if (cap_margin_levels <= 0)
+		return;
+	if (cap_margin_levels > 2)
+		cap_margin_levels = 2;
+
+	mutex_lock(&sysctl_cgroup_mutex);
+	if (use_cgroup_margin == 1)
+		goto unlock;
+
+	if (enable) {
+		if (!m2392_launch_margins_saved) {
+			for (i = 0; i < cap_margin_levels; i++) {
+				m2392_saved_up_pct[i] =
+					sysctl_sched_capacity_margin_up_pct[i];
+				m2392_saved_dn_pct[i] =
+					sysctl_sched_capacity_margin_dn_pct[i];
+				m2392_saved_topapp_up[i] =
+					sched_capacity_margin_up[ANDROID_CGROUP_TOPAPP][i];
+				m2392_saved_topapp_dn[i] =
+					sched_capacity_margin_down[ANDROID_CGROUP_TOPAPP][i];
+			}
+			m2392_launch_margins_saved = true;
+		}
+		for (i = 0; i < cap_margin_levels; i++) {
+			unsigned int up_m = SCHED_FIXEDPOINT_SCALE * 100 / launch_up[i];
+			unsigned int dn_m = SCHED_FIXEDPOINT_SCALE * 100 / launch_dn[i];
+
+			sysctl_sched_capacity_margin_up_pct[i] = launch_up[i];
+			sysctl_sched_capacity_margin_dn_pct[i] = launch_dn[i];
+			sched_capacity_margin_up[ANDROID_CGROUP_TOPAPP][i] =
+				max(m2392_saved_topapp_up[i], up_m);
+			sched_capacity_margin_down[ANDROID_CGROUP_TOPAPP][i] =
+				max(m2392_saved_topapp_dn[i], dn_m);
+		}
+		sched_update_updown_migrate_values(true);
+		sched_update_updown_migrate_values(false);
+	} else if (m2392_launch_margins_saved) {
+		for (i = 0; i < cap_margin_levels; i++) {
+			sysctl_sched_capacity_margin_up_pct[i] =
+				m2392_saved_up_pct[i];
+			sysctl_sched_capacity_margin_dn_pct[i] =
+				m2392_saved_dn_pct[i];
+			sched_capacity_margin_up[ANDROID_CGROUP_TOPAPP][i] =
+				m2392_saved_topapp_up[i];
+			sched_capacity_margin_down[ANDROID_CGROUP_TOPAPP][i] =
+				m2392_saved_topapp_dn[i];
+		}
+		sched_update_updown_migrate_values(true);
+		sched_update_updown_migrate_values(false);
+		m2392_launch_margins_saved = false;
+	}
+unlock:
+	mutex_unlock(&sysctl_cgroup_mutex);
+}
+#endif
 static int sched_updown_migrate_handler(const struct ctl_table *table, int write,
 				void __user *buffer, size_t *lenp,
 				loff_t *ppos)

@@ -436,6 +436,19 @@ extern int register_walt_callback(void);
 extern int input_boost_init(void);
 extern int core_ctl_init(void);
 extern void rebuild_sched_domains(void);
+#if IS_ENABLED(CONFIG_M2392_SCHED_OPT)
+extern int m2392_sched_opt_init(void);
+extern void m2392_sched_opt_on_new_task(struct task_struct *p);
+extern void m2392_sched_opt_on_touch(void);
+extern unsigned int m2392_sched_opt_touch_gold_freq(void);
+extern void walt_m2392_apply_launch_margins(bool enable);
+#else
+static inline int m2392_sched_opt_init(void) { return 0; }
+static inline void m2392_sched_opt_on_new_task(struct task_struct *p) {}
+static inline void m2392_sched_opt_on_touch(void) {}
+static inline unsigned int m2392_sched_opt_touch_gold_freq(void) { return 0; }
+static inline void walt_m2392_apply_launch_margins(bool enable) {}
+#endif
 
 extern atomic64_t walt_irq_work_lastq_ws;
 extern unsigned int __read_mostly sched_ravg_window;
