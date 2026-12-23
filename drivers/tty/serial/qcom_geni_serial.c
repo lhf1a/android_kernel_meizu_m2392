@@ -2244,7 +2244,8 @@ static int qcom_geni_serial_probe(struct platform_device *pdev)
 					       &pdev->dev);
 		if (ret)
 			return ret;
-		pm_runtime_set_autosuspend_delay(&pdev->dev, 2000);
+		/* QTI BT HAL already runs its IBS sleep timer before TIOCPMPUT. */
+		pm_runtime_set_autosuspend_delay(&pdev->dev, 200);
 		pm_runtime_use_autosuspend(&pdev->dev);
 		if (port->wakeup_irq > 0)
 			device_init_wakeup(&pdev->dev, true);
