@@ -158,6 +158,7 @@ static DEFINE_SPINLOCK(m2392_boost_lock);
 static bool m2392_touch_ed_active;
 static bool m2392_launch_active;
 static unsigned int m2392_saved_base_ed_boost = 10;
+static unsigned int m2392_applied_ed_boost = 10;
 
 static struct delayed_work m2392_touch_ed_rem_work;
 static struct work_struct m2392_launch_start_work;
@@ -188,14 +189,24 @@ static void m2392_recompute_ed_boost_locked(void)
 {
 	unsigned int target;
 
-	if (m2392_launch_active)
+	if (m2392_launch_active) {
 		target = READ_ONCE(m2392_opt_launch_ed_boost);
-	else if (m2392_touch_ed_active)
+	} else if (m2392_touch_ed_active) {
 		target = READ_ONCE(m2392_opt_touch_ed_boost);
-	else
+	} else {
+		/*
+		 * m2392: if something else (Scene, manual sysctl) changed
+		 * ed_boost while a boost was active, adopt its value instead
+		 * of clobbering it with the stale pre-boost baseline.
+		 */
+		if (READ_ONCE(sysctl_ed_boost_pct) != m2392_applied_ed_boost)
+			m2392_saved_base_ed_boost =
+				READ_ONCE(sysctl_ed_boost_pct);
 		target = m2392_saved_base_ed_boost;
+	}
 
 	WRITE_ONCE(sysctl_ed_boost_pct, target);
+	m2392_applied_ed_boost = target;
 }
 
 unsigned int m2392_sched_opt_touch_gold_freq(void)

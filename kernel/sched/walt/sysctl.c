@@ -697,10 +697,24 @@ static void sched_update_updown_migrate_values(bool up)
 static DEFINE_MUTEX(sysctl_cgroup_mutex);
 #if IS_ENABLED(CONFIG_M2392_SCHED_OPT)
 static bool m2392_launch_margins_saved;
+static bool m2392_launch_margins_external;
 static unsigned int m2392_saved_up_pct[MAX_MARGIN_LEVELS];
 static unsigned int m2392_saved_dn_pct[MAX_MARGIN_LEVELS];
 static unsigned int m2392_saved_topapp_up[MAX_CLUSTERS];
 static unsigned int m2392_saved_topapp_dn[MAX_CLUSTERS];
+
+static bool m2392_margins_equal(int levels, const unsigned int *up,
+				const unsigned int *dn)
+{
+	int i;
+
+	for (i = 0; i < levels; i++) {
+		if (sysctl_sched_capacity_margin_up_pct[i] != up[i] ||
+		    sysctl_sched_capacity_margin_dn_pct[i] != dn[i])
+			return false;
+	}
+	return true;
+}
 
 void walt_m2392_apply_launch_margins(bool enable)
 {
@@ -717,9 +731,23 @@ void walt_m2392_apply_launch_margins(bool enable)
 	mutex_lock(&sysctl_cgroup_mutex);
 	if (use_cgroup_margin == 1)
 		goto unlock;
+	if (m2392_launch_margins_external)
+		goto unlock;
 
 	if (enable) {
 		if (!m2392_launch_margins_saved) {
+			/*
+			 * m2392: only touch the margins while they still match
+			 * the profile we applied at boot.  If userspace (Scene,
+			 * manual sysctl) retuned the upstream WALT margins,
+			 * stay out of the way instead of overwriting them with
+			 * launch values and later restoring stale numbers.
+			 */
+			if (!m2392_margins_equal(cap_margin_levels, launch_up,
+						 launch_dn)) {
+				m2392_launch_margins_external = true;
+				goto unlock;
+			}
 			for (i = 0; i < cap_margin_levels; i++) {
 				m2392_saved_up_pct[i] =
 					sysctl_sched_capacity_margin_up_pct[i];
@@ -746,6 +774,12 @@ void walt_m2392_apply_launch_margins(bool enable)
 		sched_update_updown_migrate_values(true);
 		sched_update_updown_migrate_values(false);
 	} else if (m2392_launch_margins_saved) {
+		if (!m2392_margins_equal(cap_margin_levels, launch_up,
+					 launch_dn)) {
+			/* Retuned by someone else during the launch boost. */
+			m2392_launch_margins_saved = false;
+			goto unlock;
+		}
 		for (i = 0; i < cap_margin_levels; i++) {
 			sysctl_sched_capacity_margin_up_pct[i] =
 				m2392_saved_up_pct[i];
