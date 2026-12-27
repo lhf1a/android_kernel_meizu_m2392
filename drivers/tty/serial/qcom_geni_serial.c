@@ -153,6 +153,9 @@ struct qcom_geni_serial_port {
 	u32 wake_byte;
 	unsigned int last_mctrl;
 	atomic_t last_fault;
+	unsigned long irq_win_start;
+	unsigned int irq_win_cnt;
+	bool irq_storm_masked;
 	bool rx_tx_swap;
 	bool cts_rts_swap;
 
@@ -1154,6 +1157,31 @@ static irqreturn_t qcom_geni_serial_isr(int isr, void *dev)
 	writel(dma_tx_status, uport->membase + SE_DMA_TX_IRQ_CLR);
 	writel(dma_rx_status, uport->membase + SE_DMA_RX_IRQ_CLR);
 
+	/* m2392: GENI 电平中断风暴兜底：1s 内 >20000 次（正常几十次）即视为风暴 */
+	if (time_after(jiffies, port->irq_win_start + HZ)) {
+		port->irq_win_start = jiffies;
+		port->irq_win_cnt = 0;
+		port->irq_storm_masked = false;
+	}
+	if (unlikely(++port->irq_win_cnt > 20000)) {
+		u32 men = readl(uport->membase + SE_GENI_M_IRQ_EN);
+		u32 sen = readl(uport->membase + SE_GENI_S_IRQ_EN);
+
+		if (!port->irq_storm_masked) {
+			port->irq_storm_masked = true;
+			dev_err(uport->dev,
+				"GENI irq storm: m=%#x/%#x s=%#x/%#x mst=%#x, mask\n",
+				m_irq_status, men, s_irq_status, sen, geni_status);
+		}
+		men &= ~(M_IO_DATA_ASSERT_EN | M_IO_DATA_DEASSERT_EN);
+		if (port->irq_win_cnt > 40000) {
+			men = 0;
+			sen = 0;
+		}
+		writel(men, uport->membase + SE_GENI_M_IRQ_EN);
+		writel(sen, uport->membase + SE_GENI_S_IRQ_EN);
+	}
+
 	if (WARN_ON(m_irq_status & M_ILLEGAL_CMD_EN)) {
 		atomic_set(&port->last_fault, GENI_UART_ILLEGAL_CMD);
 		goto out_unlock;
@@ -1340,6 +1368,18 @@ static int qcom_geni_serial_port_setup(struct uart_port *uport)
 			       false, true, true);
 	geni_se_init(&port->se, UART_RX_WM, port->rx_fifo_depth - 2);
 	geni_se_select_mode(&port->se, port->dev_data->mode);
+	/*
+	 * m2392: ttyHS0 上 M_IO_DATA_ASSERT/DEASSERT 会持续置位并以 ~9 万次/秒
+	 * 反复触发硬中断（本驱动没有任何代码处理这两位），把 CPU 硬中断打满
+	 * 造成 RCU stall、相机卡死/重启。geni_se_init() 通过
+	 * M_COMMON_GENI_M_IRQ_EN 默认把它俩使能了，这里统一关掉。
+	 */
+	{
+		u32 irq_en = readl(uport->membase + SE_GENI_M_IRQ_EN);
+
+		irq_en &= ~(M_IO_DATA_ASSERT_EN | M_IO_DATA_DEASSERT_EN);
+		writel(irq_en, uport->membase + SE_GENI_M_IRQ_EN);
+	}
 	port->setup = true;
 
 	return 0;
