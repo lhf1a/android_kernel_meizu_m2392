@@ -1843,7 +1843,19 @@ static void ufs_qcom_set_caps(struct ufs_hba *hba)
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 
 	hba->caps |= UFSHCD_CAP_CLK_GATING | UFSHCD_CAP_HIBERN8_WITH_CLK_GATING;
-	hba->caps |= UFSHCD_CAP_CLK_SCALING | UFSHCD_CAP_WB_WITH_CLK_SCALING;
+	/*
+	 * m2392: keep the UFS core clock and link gear pinned at the initial
+	 * (max) settings and do not register devfreq clock scaling.
+	 * simple_ondemand polls every 60 ms and every scale attempt quiesces
+	 * the whole SCSI tagset and waits up to 1 s for outstanding commands
+	 * to drain (ufshcd_clock_scaling_prepare).  When that wait ends in
+	 * -EBUSY the governor simply retries on the next poll, so a busy or
+	 * slow UFS leaves the tagset quiesced most of the time and blocks all
+	 * block I/O for seconds (observed on camera mode switches: 10 failed
+	 * attempts in a row over ~12 s, camera ANR, tasks stuck in
+	 * folio_wait_bit_common).  Without dynamic scaling there is no
+	 * quiesce/gear-change path in the I/O hot path at all.
+	 */
 	hba->caps |= UFSHCD_CAP_AUTO_BKOPS_SUSPEND;
 	hba->caps |= UFSHCD_CAP_WB_EN;
 	hba->caps |= UFSHCD_CAP_AGGR_POWER_COLLAPSE;
