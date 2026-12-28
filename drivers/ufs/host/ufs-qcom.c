@@ -1843,6 +1843,18 @@ static void ufs_qcom_set_caps(struct ufs_hba *hba)
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 
 	hba->caps |= UFSHCD_CAP_CLK_GATING | UFSHCD_CAP_HIBERN8_WITH_CLK_GATING;
+	/*
+	 * m2392: keep UFS clock scaling enabled, but make it cheap to fail.
+	 * simple_ondemand used to poll every 60 ms and every scale attempt
+	 * quiesced the whole SCSI tagset for up to 1 s waiting for commands to
+	 * drain (ufshcd_clock_scaling_prepare).  Under camera I/O that wait
+	 * timed out with -EBUSY and the governor retried on the very next
+	 * poll, so the tagset stayed frozen most of the time and blocked all
+	 * block I/O for seconds (camera mode switch ANR).
+	 * Now: polling_ms is 500 ms, scaling bails out with -EBUSY before
+	 * quiescing when commands are in flight, the drain wait is capped at
+	 * 300 ms, and a failed scale backs off for 2 s (ufshcd_devfreq_scale).
+	 */
 	hba->caps |= UFSHCD_CAP_CLK_SCALING | UFSHCD_CAP_WB_WITH_CLK_SCALING;
 	hba->caps |= UFSHCD_CAP_AUTO_BKOPS_SUSPEND;
 	hba->caps |= UFSHCD_CAP_WB_EN;
@@ -2781,7 +2793,12 @@ static void ufs_qcom_config_scaling_param(struct ufs_hba *hba,
 {
 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 
-	p->polling_ms = 60;
+	/*
+	 * m2392: poll every 500 ms instead of 60 ms so a busy UFS is not
+	 * hit by a scale attempt (which quiesces the SCSI tagset) 16 times a
+	 * second; failed attempts back off for 2 s in the core.
+	 */
+	p->polling_ms = 500;
 	p->timer = DEVFREQ_TIMER_DELAYED;
 	d->upthreshold = 70;
 	d->downdifferential = ufs_qcom_is_kalama_phy(host->generic_phy) ? 65 : 5;

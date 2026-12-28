@@ -589,6 +589,9 @@ struct ufs_clk_scaling {
 	bool is_suspended;
 	bool suspend_on_no_request;
 
+	/* m2392: jiffies until which scaling attempts are backed off */
+	unsigned long scale_fail_jiffies;
+
 	ANDROID_KABI_RESERVE(1);
 };
 

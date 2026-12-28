@@ -1484,6 +1484,20 @@ static int ufshcd_clock_scaling_prepare(struct ufs_hba *hba, u64 timeout_us)
 
 	mutex_lock(&hba->wb_mutex);
 	down_write(&hba->clk_scaling_lock);
+
+	/*
+	 * m2392: never freeze the tagset when commands are already in flight.
+	 * The drain wait below would almost certainly time out and the frozen
+	 * queue stalls every request (camera ANR).  Fail fast instead; the
+	 * devfreq caller backs off before retrying.
+	 */
+	if (ufshcd_pending_cmds(hba)) {
+		up_write(&hba->clk_scaling_lock);
+		mutex_unlock(&hba->wb_mutex);
+		mutex_unlock(&hba->host->scan_mutex);
+		return -EBUSY;
+	}
+
 	blk_mq_quiesce_tagset(&hba->host->tag_set);
 
 	ret = -EBUSY;
@@ -1533,9 +1547,17 @@ static int ufshcd_devfreq_scale(struct ufs_hba *hba, unsigned long freq,
 
 	new_gear = ufshcd_vops_freq_to_gear_speed(hba, freq);
 
-	ret = ufshcd_clock_scaling_prepare(hba, 1 * USEC_PER_SEC);
-	if (ret)
+	ret = ufshcd_clock_scaling_prepare(hba, 300 * USEC_PER_MSEC);
+	if (ret) {
+		/*
+		 * m2392: back off instead of letting simple_ondemand retry on
+		 * the next poll; otherwise busy I/O keeps hitting the (now
+		 * short) quiesce path over and over.
+		 */
+		WRITE_ONCE(hba->clk_scaling.scale_fail_jiffies,
+			   jiffies + msecs_to_jiffies(2000));
 		return ret;
+	}
 
 	/* scale down the gear before scaling down clocks */
 	if (!scale_up) {
@@ -1614,7 +1636,7 @@ static int ufshcd_devfreq_target(struct device *dev,
 	ktime_t start;
 	bool scale_up = false, sched_clk_scaling_suspend_work = false;
 	struct list_head *clk_list = &hba->clk_list_head;
-	struct ufs_clk_info *clki;
+	struct ufs_clk_info *clki = NULL;
 
 	if (!ufshcd_is_clkscaling_supported(hba))
 		return -EINVAL;
@@ -1633,6 +1655,20 @@ static int ufshcd_devfreq_target(struct device *dev,
 		clki = list_first_entry(&hba->clk_list_head, struct ufs_clk_info,
 					list);
 		*freq =	(unsigned long) clk_round_rate(clki->clk, *freq);
+	}
+
+	/*
+	 * m2392: after a failed scale stay at the current frequency for a
+	 * while.  Report the current frequency so devfreq state is unchanged
+	 * and simple_ondemand does not log a dvfs error on every poll.
+	 */
+	if (time_before(jiffies,
+			READ_ONCE(hba->clk_scaling.scale_fail_jiffies))) {
+		if (clki)
+			*freq = clki->curr_freq;
+		else
+			*freq = hba->clk_scaling.target_freq;
+		return 0;
 	}
 
 	scoped_guard(spinlock_irqsave, &hba->clk_scaling.lock)

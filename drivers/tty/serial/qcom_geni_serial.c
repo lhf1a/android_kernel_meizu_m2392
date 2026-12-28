@@ -153,6 +153,10 @@ struct qcom_geni_serial_port {
 	u32 wake_byte;
 	unsigned int last_mctrl;
 	atomic_t last_fault;
+	unsigned long irq_win_start;
+	unsigned int irq_win_cnt;
+	unsigned int asleep_irq_cnt;
+	bool irq_storm_masked;
 	bool rx_tx_swap;
 	bool cts_rts_swap;
 
@@ -926,6 +930,13 @@ static void qcom_geni_serial_stop_rx_dma(struct uart_port *uport)
 		writel(RX_RESET_DONE | RX_DMA_DONE,
 				uport->membase + SE_DMA_RX_IRQ_CLR);
 	}
+	/*
+	 * m2392: geni_se_cancel_s_cmd() 置起的 S_CMD_CANCEL 状态位要自己清。
+	 * FIFO 路径 stop_rx_fifo 会清，DMA 路径原来没清；S_CMD_CANCEL_EN 在
+	 * S_IRQ_EN 里是使能的，电平中断就一直挂着（suspend 后 ISR 又因
+	 * asleep 早退不清 status）→ GENI 中断风暴。
+	 */
+	writel(S_CMD_CANCEL_EN, uport->membase + SE_GENI_S_IRQ_CLEAR);
 
 	if (port->rx_dma_addr) {
 		geni_se_rx_dma_unprep(&port->se, port->rx_dma_addr,
@@ -1139,8 +1150,14 @@ static irqreturn_t qcom_geni_serial_isr(int isr, void *dev)
 		return IRQ_NONE;
 
 	uart_port_lock(uport);
-	if (qcom_geni_serial_asleep(uport))
+	if (qcom_geni_serial_asleep(uport)) {
+		/* m2392: 休眠窗口里不能碰寄存器，只计数+限速告警留现场 */
+		if (!(port->asleep_irq_cnt++ & 0xff))
+			dev_warn_ratelimited(uport->dev,
+					     "geni isr while asleep (#%u)\n",
+					     port->asleep_irq_cnt);
 		goto out_unlock;
+	}
 
 	m_irq_status = readl(uport->membase + SE_GENI_M_IRQ_STATUS);
 	s_irq_status = readl(uport->membase + SE_GENI_S_IRQ_STATUS);
@@ -1153,6 +1170,31 @@ static irqreturn_t qcom_geni_serial_isr(int isr, void *dev)
 	writel(s_irq_status, uport->membase + SE_GENI_S_IRQ_CLEAR);
 	writel(dma_tx_status, uport->membase + SE_DMA_TX_IRQ_CLR);
 	writel(dma_rx_status, uport->membase + SE_DMA_RX_IRQ_CLR);
+
+	/* m2392: GENI 电平中断风暴兜底：1s 内 >20000 次（正常几十次）即视为风暴 */
+	if (time_after(jiffies, port->irq_win_start + HZ)) {
+		port->irq_win_start = jiffies;
+		port->irq_win_cnt = 0;
+		port->irq_storm_masked = false;
+	}
+	if (unlikely(++port->irq_win_cnt > 20000)) {
+		u32 men = readl(uport->membase + SE_GENI_M_IRQ_EN);
+		u32 sen = readl(uport->membase + SE_GENI_S_IRQ_EN);
+
+		if (!port->irq_storm_masked) {
+			port->irq_storm_masked = true;
+			dev_err(uport->dev,
+				"GENI irq storm: m=%#x/%#x s=%#x/%#x mst=%#x, mask\n",
+				m_irq_status, men, s_irq_status, sen, geni_status);
+		}
+		men &= ~(M_IO_DATA_ASSERT_EN | M_IO_DATA_DEASSERT_EN);
+		if (port->irq_win_cnt > 40000) {
+			men = 0;
+			sen = 0;
+		}
+		writel(men, uport->membase + SE_GENI_M_IRQ_EN);
+		writel(sen, uport->membase + SE_GENI_S_IRQ_EN);
+	}
 
 	if (WARN_ON(m_irq_status & M_ILLEGAL_CMD_EN)) {
 		atomic_set(&port->last_fault, GENI_UART_ILLEGAL_CMD);
@@ -1340,6 +1382,18 @@ static int qcom_geni_serial_port_setup(struct uart_port *uport)
 			       false, true, true);
 	geni_se_init(&port->se, UART_RX_WM, port->rx_fifo_depth - 2);
 	geni_se_select_mode(&port->se, port->dev_data->mode);
+	/*
+	 * m2392: ttyHS0 上 M_IO_DATA_ASSERT/DEASSERT 会持续置位并以 ~9 万次/秒
+	 * 反复触发硬中断（本驱动没有任何代码处理这两位），把 CPU 硬中断打满
+	 * 造成 RCU stall、相机卡死/重启。geni_se_init() 通过
+	 * M_COMMON_GENI_M_IRQ_EN 默认把它俩使能了，这里统一关掉。
+	 */
+	{
+		u32 irq_en = readl(uport->membase + SE_GENI_M_IRQ_EN);
+
+		irq_en &= ~(M_IO_DATA_ASSERT_EN | M_IO_DATA_DEASSERT_EN);
+		writel(irq_en, uport->membase + SE_GENI_M_IRQ_EN);
+	}
 	port->setup = true;
 
 	return 0;
@@ -1883,8 +1937,20 @@ static int qcom_geni_serial_runtime_suspend(struct device *dev)
 			qcom_geni_serial_set_mctrl(uport, uport->mctrl);
 		port->wait_wake_byte = !!port->wake_byte;
 		WRITE_ONCE(port->clocks_on, false);
+		/*
+		 * m2392: 先摘 GIC 中断线，再 unlock_irq（重开本地中断）。
+		 * 上面 stop_rx_dma 的 cancel 可能已把 S 侧状态位置起（电平中断
+		 * 已 pending）；若先 unlock_irq，pending 中断立刻打在
+		 * +0x3b0 这条返回地址上，ISR 看到 clocks_on=false 直接早退、
+		 * 不清 status → 电平中断无限重触发，本 kworker 永远走不到
+		 * disable_irq()，runtime PM 卡 suspending，相机 tasklet / RCU /
+		 * UFS 全被拖死（实机栈：qcom_geni_serial_runtime_suspend+0x3b0
+		 * 的 _raw_spin_unlock_irq → irq_exit → cam tasklet）。
+		 * 持 uport->lock + 本地关中断下用 disable_irq_nosync 摘线是原子的；
+		 * 等锁的 ISR 拿到锁时同样走 asleep 早退，不碰寄存器。
+		 */
+		disable_irq_nosync(uport->irq);
 		uart_port_unlock_irq(uport);
-		disable_irq(uport->irq);
 	} else {
 		WRITE_ONCE(port->clocks_on, false);
 	}
